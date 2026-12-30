@@ -25,7 +25,7 @@ PLUGIN_DIR = os.path.join(ROOT, PACKAGE)
 # Files and folders shipped in the zip (relative to the plugin package folder)
 FILES = ["__init__.py", "curveselector.py", "curveselector_settings_dialog.py",
          "curveselector_settings_dialog_base.ui", "doc.py", "settings.py", "shortcut_utils.py",
-         "spline.py", "metadata.txt", "LICENSE", "README.md"]
+         "spline.py", "metadata.txt", "LICENSE", "README.md", "CREDITS.md"]
 FOLDERS = ["icons", "i18n", os.path.join("help", "source")]
 SKIP_NAMES = {"__pycache__", ".buildinfo", ".doctrees", ".DS_Store"}
 SKIP_EXT = {".pyc", ".pyo"}

@@ -197,7 +197,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     LOGO_WIDTH = 210  # logical pixels: wide enough for the line of text under the logo
 
     def setLogo(self):
-        """About tab: Kheper3D logo, rendered from its SVG at the screen resolution."""
+        """About tab: CurveSelector logo, rendered from its SVG at the screen resolution."""
         renderer = QSvgRenderer(ICONS + "logoKheper3D.svg")
         if not renderer.isValid():
             self.logo.setText("CurveSelector")

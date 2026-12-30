@@ -55,6 +55,9 @@ python make_release.py --no-doc
 
 ## License
 
-Copyright (C) 2026 Sébastien Poudroux / Kheper 3D.
-Modified for CurveSelector. Released under the GNU General Public License v2 or
-later, see [LICENSE](LICENSE).
+Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later.
+CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong).
+Released under the GNU General Public License v2 or later, see [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md).
+
+원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later.
+CurveSelector 수정 부분 — Copyright (C) 2026 Seong (HaYanJongSeong). 출처와 변경 요약은 [CREDITS.md](CREDITS.md).

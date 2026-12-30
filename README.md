@@ -1,5 +1,9 @@
 # CurveSelector
 
+> **Fork of Catmull-Digitize 1.1** — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong).
+
+원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector 수정 부분 — Copyright (C) 2026 Seong (HaYanJongSeong). 자세한 출처와 변경 요약은 [CREDITS.md](CREDITS.md)를 참고하세요.
+
 QGIS 플러그인입니다. 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리고, 툴바 콤보나 설정에서 고른 곡선 알고리즘(11종)으로 그립니다.
 
 [설치 ZIP](https://github.com/HaYanJongSeong/qgis-curve-selector/releases/latest) · [변경 이력](CHANGELOG.md) · [오류 제보](https://github.com/HaYanJongSeong/qgis-curve-selector/issues) · [English](#english)
@@ -74,7 +78,9 @@ QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)�
 
 ## 라이선스
 
-원저작자 Copyright (C) 2026 Sébastien Poudroux / Kheper 3D. CurveSelector 수정 부분은 Seong(HaYanJongSeong). GNU General Public License v2 이상([LICENSE](LICENSE)).
+Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong).
+
+원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector 수정 부분 — Copyright (C) 2026 Seong (HaYanJongSeong). GNU General Public License v2 이상([LICENSE](LICENSE)). 출처와 변경 요약은 [CREDITS.md](CREDITS.md).
 
 ---
 
@@ -116,4 +122,4 @@ python3 tests/test_curves.py        # 35 offline tests, no QGIS needed
 python3 make_release.py --no-doc    # -> dist/CurveSelector-1.0.0.zip
 ```
 
-License: GNU General Public License v2 or later. Copyright (C) 2026 Sébastien Poudroux / Kheper 3D; CurveSelector modifications by Seong (HaYanJongSeong).
+License: GNU General Public License v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). See [CREDITS.md](CREDITS.md).
