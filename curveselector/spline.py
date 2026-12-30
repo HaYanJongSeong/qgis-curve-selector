@@ -1373,7 +1373,33 @@ def _bezier_arc_half(P0, P1, P2, samples):
     return first, second
 
 
-def _bezier_run_nodes(run_nodes, samples):
+def _bezier_arc_segments(P0, P1, P2, samples, max_spacing=None):
+    """
+    The two halves of the 3-point Bezier arc (P0 -> through P1 -> P2). With `max_spacing`
+    (> 0) each half is sampled all along the curve at most `max_spacing` apart, instead of
+    `samples` points per half.
+    """
+    if not max_spacing or max_spacing <= 0:
+        return _bezier_arc_half(P0, P1, P2, samples)
+    P0 = np.asarray(P0, dtype=float)
+    P1 = np.asarray(P1, dtype=float)
+    P2 = np.asarray(P2, dtype=float)
+    C = 2.0 * P1 - 0.5 * (P0 + P2)
+
+    def eval_span(t_start, t_end):
+        def evaluate(count):
+            count = max(2, int(count))
+            ts = np.linspace(t_start, t_end, count)
+            return ((1 - ts) ** 2)[:, None] * P0 + (2 * (1 - ts) * ts)[:, None] * C \
+                + (ts ** 2)[:, None] * P2
+        return evaluate
+
+    first = _sample_pair(eval_span(0.0, 0.5), P0, P1, samples, max_spacing)
+    second = _sample_pair(eval_span(0.5, 1.0), P1, P2, samples, max_spacing)
+    return first, second
+
+
+def _bezier_run_nodes(run_nodes, samples, max_spacing=None):
     """
     Click-only Bezier chain, 3-point arc style (QGIS "Digitize with Curve"): three consecutive
     clicks are start / a point the curve must pass through / end. After the first arc each new
@@ -1385,13 +1411,16 @@ def _bezier_run_nodes(run_nodes, samples):
     i = 0
     while i + 2 < n:
         a, b, c = run_nodes[i], run_nodes[i + 1], run_nodes[i + 2]
-        h1, h2 = _bezier_arc_half((a.x, a.y), (b.x, b.y), (c.x, c.y), samples)
+        h1, h2 = _bezier_arc_segments((a.x, a.y), (b.x, b.y), (c.x, c.y), samples, max_spacing)
         segs.append(h1)
         segs.append(h2)
         i += 2
     if i + 1 < n:
         a, b = run_nodes[i], run_nodes[i + 1]
-        segs.append(np.array([[a.x, a.y], [b.x, b.y]], dtype=float))
+        if max_spacing and max_spacing > 0:
+            segs.append(_linear_samples((a.x, a.y), (b.x, b.y), samples, max_spacing))
+        else:
+            segs.append(np.array([[a.x, a.y], [b.x, b.y]], dtype=float))
     return segs
 
 
@@ -1414,7 +1443,7 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
                   or (nodes[(i + 1) % n].trace)]
         if not breaks:
             if algorithm == ALGORITHM_BEZIER:
-                return _bezier_run_nodes(list(nodes) + [nodes[0].clone()], samples)
+                return _bezier_run_nodes(list(nodes) + [nodes[0].clone()], samples, max_spacing)
             return interpolate_run([nd.xy() for nd in nodes], tension, samples, closed=True,
                                    max_spacing=max_spacing, algorithm=algorithm)
         # rotate so the sequence starts (and ends) on a break, then treat as open
@@ -1438,7 +1467,7 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
         while j < n - 1 and not _is_break(nodes, j):
             j += 1
         if algorithm == ALGORITHM_BEZIER:
-            result.extend(_bezier_run_nodes(nodes[i:j + 1], samples))
+            result.extend(_bezier_run_nodes(nodes[i:j + 1], samples, max_spacing))
         else:
             run = [nd.xy() for nd in nodes[i:j + 1]]
             result.extend(interpolate_run(run, tension, samples, max_spacing=max_spacing,

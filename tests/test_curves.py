@@ -316,6 +316,41 @@ class TestBezierThreePointArc(unittest.TestCase):
         self.assertTrue(np.allclose(joined[0], joined[-1]))
         self.assertGreater(polyline_area(joined), 20.0)
 
+    def test_max_spacing_on_arc_halves_and_tail(self):
+        nodes = [spline.Node(0, 0), spline.Node(100, 80), spline.Node(200, 0),
+                 spline.Node(330, 4)]
+        segs = spline.segments(nodes, 0.5, 10, max_spacing=15.0, algorithm="bezier")
+        self.assertEqual(len(segs), 3)
+        for seg in segs:
+            self.assertGreaterEqual(len(seg), 2)
+            self.assertLessEqual(max_spacing(seg), 15.0)
+        joined = np.asarray(spline.join(segs))
+        self.assertLessEqual(max_spacing(joined), 15.0)
+        np.testing.assert_allclose(joined[0], (0, 0))
+        np.testing.assert_allclose(joined[-1], (330, 4))
+        np.testing.assert_allclose(segs[0][-1], (100, 80))
+        # straight tail stays on the chord, just with intermediate vertices added
+        tail = segs[2]
+        np.testing.assert_allclose(tail[0], (200, 0))
+        np.testing.assert_allclose(tail[-1], (330, 4))
+        cross = ((tail[:, 0] - 200.0) * 4.0 - tail[:, 1] * 130.0)
+        self.assertLess(float(np.max(np.abs(cross))), 1e-6)
+        # max_spacing=None keeps the original un-densified behaviour
+        plain = spline.segments(nodes, 0.5, 10, algorithm="bezier")
+        self.assertEqual([len(s) for s in plain], [10, 10, 2])
+
+    def test_max_spacing_on_closed_ring(self):
+        ring = [spline.Node(0, 0), spline.Node(100, 60), spline.Node(200, 0),
+                spline.Node(100, -60)]
+        segs = spline.segments(ring, 0.5, 8, closed=True, max_spacing=15.0,
+                               algorithm="bezier")
+        self.assertEqual(len(segs), 4)
+        for seg in segs:
+            self.assertLessEqual(max_spacing(seg), 15.0)
+        joined = spline.join(segs)
+        self.assertLessEqual(max_spacing(joined), 15.0)
+        self.assertTrue(np.allclose(joined[0], joined[-1]))
+
 
 class TestAddedAlgorithms(unittest.TestCase):
     """The eight added algorithms: finite, segment count, ends, rings, contrast."""
