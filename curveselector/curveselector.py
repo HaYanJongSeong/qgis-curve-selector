@@ -1432,13 +1432,28 @@ class CurveSelectorTool(QgsMapToolCapture):
                 layers.append(other)
         return layers
 
-    def _transferReshapedArea(self, layer, before, after):
-        """Topological reshape: merge the area cut off by a reshape into the adjacent editable polygon
-        that shares the most boundary with it (largest overlap area first, then shared boundary length,
-        then the neighbour's own area). Features that reshapeGeometry touched but did not change are
-        still valid neighbours; overlay/container polygons that merely cover the strip are ignored."""
+    def _transferReshapedArea(self, layer, before, after, points=None):
+        """Topological reshape: merge the area cut off by a reshape into the adjacent editable polygon.
+        If the reshape line starts and ends inside the same polygon feature, the cut-off area goes to
+        that feature (its attributes); otherwise the largest overlap/shared boundary decides.
+        Overlay/container polygons that merely cover the strip are ignored."""
         if layer.geometryType() != Qgis.GeometryType.Polygon or not before:
             return
+        anchor_ids = set()
+        if points is not None and len(points) >= 2:
+            try:
+                endpoint_sets = []
+                for pt in (points[0], points[-1]):
+                    pg = QgsGeometry.fromPointXY(QgsPointXY(pt))
+                    req = QgsFeatureRequest().setNoAttributes().setFilterRect(pg.boundingBox())
+                    ids = set()
+                    for cand in layer.getFeatures(req):
+                        if cand.hasGeometry() and cand.geometry().contains(pg):
+                            ids.add(cand.id())
+                    endpoint_sets.append(ids)
+                anchor_ids = endpoint_sets[0] & endpoint_sets[1]
+            except Exception:
+                anchor_ids = set()
         changed = []
         for fid, old in before.items():
             new = after.get(fid)
@@ -1467,6 +1482,7 @@ class CurveSelectorTool(QgsMapToolCapture):
             best = None
             best_layer = None
             best_key = None
+            best_score = None
             for other in (layer,):
                 for neighbour in other.getFeatures(request):
                     if other is layer and neighbour.id() == fid:
@@ -1484,15 +1500,14 @@ class CurveSelectorTool(QgsMapToolCapture):
                     if mode == 'give' and inter.area() >= delta_area * 0.999:
                         # a polygon that simply covers the strip (e.g. a map-sheet index layer) is not a neighbour
                         continue
-                    if inter.area() > 0:
-                        key = (inter.area(), inter.length(), g.area())
-                    else:
-                        key = (0.0, inter.length(), g.area())
+                    score = (inter.area(), inter.length(), g.area())
+                    key = (1 if neighbour.id() in anchor_ids else 0, score)
                     if best_key is None or key > best_key:
                         best_key = key
+                        best_score = score
                         best = neighbour
                         best_layer = other
-            if best is None or best_key is None or (best_key[0] <= 0 and best_key[1] <= 0):
+            if best is None or best_score is None or (best_score[0] <= 0 and best_score[1] <= 0):
                 continue
             nb = QgsGeometry(best.geometry())
             result = nb.combine(delta) if mode == 'give' else nb.difference(delta)
@@ -1581,7 +1596,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                 # topological reshape: hand the cut-off area to the touching neighbour and take back
                 # any area that was taken from a neighbour, so shared boundaries stay gap-free
                 try:
-                    self._transferReshapedArea(layer, before, after)
+                    self._transferReshapedArea(layer, before, after, points)
                 except Exception as exc:
                     self._warn(tr("Topological reshape transfer failed: {}").format(exc))
                 self._nodeTopologicalPoints(layer)
