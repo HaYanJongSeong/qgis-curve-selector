@@ -71,7 +71,6 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.dialog = None
         self.setupUi(self)
         self.setModal(True)
-        self.addCurveAlgorithmWidget()
         self.addPointsAlongCurveWidgets()
         self.sequencesEdit = self.shortcuts_page.findChildren(QKeySequenceEdit)
         self.stackedWidget.currentChanged.connect(self.fitToPage)

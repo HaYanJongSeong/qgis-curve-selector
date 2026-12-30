@@ -70,9 +70,10 @@ class TestCommonContract(unittest.TestCase):
             joined = spline.join(segs)
             self.assertEqual(joined[0], self.PTS[0], alg)
             self.assertEqual(joined[-1], self.PTS[-1], alg)
-            for p in self.PTS:
-                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-                self.assertLess(dist, 1e-6, (alg, p, dist))
+            if alg != "nurbs":
+                for p in self.PTS:
+                    dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                    self.assertLess(dist, 1e-6, (alg, p, dist))
 
     def test_two_points_straight(self):
         for alg in spline.ALGORITHMS:
@@ -108,10 +109,11 @@ class TestCommonContract(unittest.TestCase):
             segs = spline.segments(nodes, 0.5, 12, closed=True, algorithm=alg)
             self.assertEqual(len(segs), 4, alg)
             joined = spline.join(segs)
-            self.assertGreater(polyline_area(joined), 80.0, alg)
-            for p in ring:
-                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-                self.assertLess(dist, 1e-6, (alg, p, dist))
+            self.assertGreater(polyline_area(joined), 40.0 if alg == "nurbs" else 80.0, alg)
+            if alg != "nurbs":
+                for p in ring:
+                    dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                    self.assertLess(dist, 1e-6, (alg, p, dist))
 
     def test_regular_density_max_spacing(self):
         for alg in spline.ALGORITHMS:
@@ -187,7 +189,9 @@ class TestBezier(unittest.TestCase):
 class TestNurbs(unittest.TestCase):
     PTS = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0), (40.0, 0.0), (50.0, 5.0)]
 
-    def test_open_interpolation(self):
+    def test_open_control_point_curve(self):
+        # QGIS-style NURBS: the clicked points are control points; the curve is clamped to the
+        # first and last point and only attracted by the interior points.
         for n in range(3, len(self.PTS) + 1):
             pts = self.PTS[:n]
             segs = spline.interpolate_run(pts, 0.5, 19, algorithm="nurbs")
@@ -196,13 +200,15 @@ class TestNurbs(unittest.TestCase):
                 self.assertEqual(len(seg), 19, n)
                 self.assertTrue(np.all(np.isfinite(seg)), n)
             joined = spline.join(segs)
-            for p in pts:
-                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-                self.assertLess(dist, 1e-7, (n, p, dist))
             self.assertTrue(np.allclose(joined[0], pts[0]), n)
             self.assertTrue(np.allclose(joined[-1], pts[-1]), n)
+            # an interior control point is NOT on the curve (approximating, not interpolating)
+            if n >= 4:
+                interior = pts[1]
+                dist = min(math.hypot(x - interior[0], y - interior[1]) for x, y in joined)
+                self.assertGreater(dist, 0.5, n)
 
-    def test_closed_periodic_ring(self):
+    def test_closed_control_point_ring(self):
         ring = [(0, 0), (10, 0), (10, 10), (0, 10), (-5, 5)]
         segs = spline.interpolate_run(ring, 0.5, 16, closed=True, algorithm="nurbs")
         self.assertEqual(len(segs), len(ring))
@@ -210,20 +216,16 @@ class TestNurbs(unittest.TestCase):
             self.assertEqual(len(seg), 16)
             self.assertTrue(np.all(np.isfinite(seg)))
         joined = spline.join(segs)
-        for p in ring:
-            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-            self.assertLess(dist, 1e-7, (p, dist))
-        self.assertGreater(polyline_area(joined), 150.0)
+        self.assertTrue(np.allclose(joined[0], joined[-1]))
+        self.assertGreater(polyline_area(joined), 50.0)
 
     def test_closed_ring_three_points(self):
         ring = [(0, 0), (10, 0), (5, 8)]
         segs = spline.interpolate_run(ring, 0.5, 12, closed=True, algorithm="nurbs")
         self.assertEqual(len(segs), 3)
         joined = spline.join(segs)
-        self.assertGreater(polyline_area(joined), 20.0)
-        for p in ring:
-            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-            self.assertLess(dist, 1e-6)
+        self.assertTrue(np.allclose(joined[0], joined[-1]))
+        self.assertGreater(polyline_area(joined), 8.0)
 
     def test_nurbs_max_spacing(self):
         segs = spline.interpolate_run(self.PTS, 0.5, 8, max_spacing=1.0, algorithm="nurbs")
@@ -237,10 +239,8 @@ class TestNurbs(unittest.TestCase):
         segs = spline.segments(nodes, 0.5, 12, closed=True, algorithm="nurbs")
         self.assertEqual(len(segs), 4)
         joined = spline.join(segs)
-        self.assertGreater(polyline_area(joined), 80.0)
-        for p in ring:
-            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
-            self.assertLess(dist, 1e-6, (p, dist))
+        self.assertGreater(polyline_area(joined), 40.0)
+        self.assertTrue(np.all(np.isfinite(joined)))
 
 
 class TestCatmullRom(unittest.TestCase):

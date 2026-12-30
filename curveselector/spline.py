@@ -134,35 +134,21 @@ def cubicBezier(P0, C1, C2, P3, samples):
 
 def bezierSegment(P0, P1, P2, P3, a, nodes):
     """
-    Cubic Bezier segment through P1 and P2, using the Catmull-Rom tangents at P1/P2.
+    Cubic Bezier segment from P1 to P2 with symmetric handles computed from the neighbouring
+    anchors P0 and P3 (the QGIS poly-Bezier idea: the curve passes through every anchor and
+    carries one symmetric handle pair per anchor).
 
-    P0..P3 are the neighbor points (as for catmullRomSpline), `a` is the Catmull-Rom
-    knot parametrization (0 uniform, 0.5 centripetal, 1 chordal) and `nodes` the number
-    of samples returned (both ends included). The curve passes exactly through P1 and P2.
+    Unlike Catmull-Rom this uses the uniform anchor spacing: the tangent at P1 is
+    (P2 - P0) * a and the tangent at P2 is (P3 - P1) * a, so handle right/left = tangent / 3.
+    `a` is the tension parameter (0.5 by default).
     """
     P0, P1, P2, P3 = (np.asarray(p, dtype=float) for p in (P0, P1, P2, P3))
     nodes = max(2, int(nodes))
-
-    def tj(ti, Pi, Pj):
-        return float(np.hypot(*(Pj - Pi))) ** a + ti
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t0 = 0.0
-        t1 = tj(t0, P0, P1)
-        t2 = tj(t1, P1, P2)
-        t3 = tj(t2, P2, P3)
-        # Tangent vectors of the centripetal Catmull-Rom spline, re-parametrized on [0, 1]
-        k1 = (t2 - t1) / (t2 - t0) if (t2 - t0) > 0 else 0.5
-        k2 = (t2 - t1) / (t3 - t1) if (t3 - t1) > 0 else 0.5
-        T1 = (P2 - P0) * k1
-        T2 = (P3 - P1) * k2
-        C1 = P1 + T1 / 3.0
-        C2 = P2 - T2 / 3.0
+    scale = float(a) if a is not None and np.isfinite(a) and a > 0 else 0.5
+    C1 = P1 + (P2 - P0) * (scale / 3.0)
+    C2 = P2 - (P3 - P1) * (scale / 3.0)
     if not (np.all(np.isfinite(C1)) and np.all(np.isfinite(C2))):
-        C1 = P1 + (P2 - P0) / 6.0
-        C2 = P2 - (P3 - P1) / 6.0
-        if not (np.all(np.isfinite(C1)) and np.all(np.isfinite(C2))):
-            return _linear(P1, P2, nodes)
+        return _linear(P1, P2, nodes)
     return cubicBezier(P1, C1, C2, P2, nodes)
 
 
@@ -430,48 +416,74 @@ def _sample_span(eval_points, start_point, end_point, samples, max_spacing):
     return _sample_with_max_spacing(evaluate, samples, max_spacing)
 
 
-def _interpolate_nurbs_open(P, samples, max_spacing):
-    P = np.asarray(P, dtype=float)
-    n = len(P)
-    points_key = tuple(float(v) for v in P.reshape(-1))
-    ctrl, degree, knots, params = _cached_nurbs_open(points_key)
-    knots = list(knots)
-    result = []
-    for i in range(n - 1):
-        a, b = params[i], params[i + 1]
+def _qgis_nurbs_setup(ctrl, degree_hint=3):
+    """QGIS Digitize-With-NURBS knot vector: uniform clamped, degree = min(hint, n-1), weights 1."""
+    n = len(ctrl)
+    degree = min(int(degree_hint), n - 1)
+    if degree < 1:
+        degree = 1
+    knot_count = n + degree + 1
+    knots = [0.0] * (degree + 1)
+    num_middle = n - degree - 1
+    for i in range(num_middle):
+        knots.append(float(i + 1) / float(num_middle + 1))
+    knots += [1.0] * (degree + 1)
+    return degree, knots
 
-        def eval_points(count, a=a, b=b):
+
+def _qgis_nurbs_value(ctrl, degree, knots, u):
+    """de Boor evaluation of the clamped NURBS (weights 1) at u in [0, 1]."""
+    n = len(ctrl)
+    if u <= 0.0:
+        return np.asarray(ctrl[0], dtype=float)
+    if u >= 1.0:
+        return np.asarray(ctrl[-1], dtype=float)
+    span = n - 1
+    for k in range(degree, n):
+        if knots[k] <= u < knots[k + 1]:
+            span = k
+            break
+    return _de_boor(span, u, ctrl, degree, knots)
+
+
+def _interpolate_nurbs_qgis(P, samples, max_spacing, closed=False):
+    """
+    NURBS as QGIS 4 does it ("Digitize with NURBS Curve"): the clicked points are the
+    *control* points, degree 3 (reduced when there are too few points), uniform clamped knot
+    vector, weights 1. The curve is attracted to the points but does not pass through them
+    (except both ends). A closed ring appends the first control point at the end.
+    """
+    P = np.asarray(P, dtype=float)
+    n0 = len(P)
+    if closed:
+        ctrl = np.vstack([P, P[:1]])
+        pairs = n0
+    else:
+        ctrl = P
+        pairs = n0 - 1
+    if len(ctrl) < 2 or pairs < 1:
+        return []
+    degree, knots = _qgis_nurbs_setup(ctrl)
+    knots = list(knots)
+
+    def make_eval(a, b):
+        def evaluate(count):
+            count = max(2, int(count))
             us = np.linspace(a, b, count)
             pts = np.empty((count, 2), dtype=float)
             for j, u in enumerate(us):
-                pts[j] = _nurbs_point(ctrl, degree, knots, float(u))
+                pts[j] = _qgis_nurbs_value(ctrl, degree, knots, float(u))
             return pts
+        return evaluate
 
-        result.append(_sample_span(eval_points, P[i], P[i + 1], samples, max_spacing))
-    return result
-
-
-def _interpolate_nurbs_closed(P, samples, max_spacing):
-    P = np.asarray(P, dtype=float)
-    n = len(P)
-    points_key = tuple(float(v) for v in P.reshape(-1))
-    ctrl, degree = _cached_nurbs_closed(points_key)
     result = []
-    for i in range(n):
-        start, end = float(i), float(i + 1)
-
-        def eval_points(count, start=start, end=end):
-            us = np.linspace(start, end, count)
-            pts = np.empty((count, 2), dtype=float)
-            for j, u in enumerate(us):
-                u = float(u)
-                if u >= n:
-                    pts[j] = _de_boor_periodic(ctrl, degree, 0.0, n)
-                else:
-                    pts[j] = _de_boor_periodic(ctrl, degree, u, n)
-            return pts
-
-        result.append(_sample_span(eval_points, P[i], P[(i + 1) % n], samples, max_spacing))
+    for i in range(pairs):
+        a = float(i) / float(pairs)
+        b = float(i + 1) / float(pairs)
+        result.append(_sample_with_max_spacing(make_eval(a, b), samples, max_spacing))
+    # force the exact end points (clamped NURBS already starts/ends at the first/last control point)
+    result[0][0] = ctrl[0]
+    result[-1][-1] = ctrl[-1]
     return result
 
 
@@ -493,7 +505,7 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         if n < 3:
             return [np.array([P[i], P[(i + 1) % n]]) for i in range(n)]
         if algorithm == ALGORITHM_NURBS:
-            return _interpolate_nurbs_closed(P, samples, max_spacing)
+            return _interpolate_nurbs_qgis(P, samples, max_spacing, closed=True)
         if algorithm == ALGORITHM_BEZIER:
             return [_bezier_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n],
                                     tension, samples, max_spacing) for i in range(n)]
@@ -503,7 +515,7 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         # straight segment: no need for intermediate vertices
         return [np.array([P[0], P[1]])]
     if algorithm == ALGORITHM_NURBS:
-        return _interpolate_nurbs_open(P, samples, max_spacing)
+        return _interpolate_nurbs_qgis(P, samples, max_spacing, closed=False)
     ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
     if algorithm == ALGORITHM_BEZIER:
         return [_bezier_segment(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], tension, samples, max_spacing)

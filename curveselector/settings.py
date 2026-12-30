@@ -19,8 +19,21 @@ from qgis.gui import QgsColorButton
 
 DEFAULT_ALGORITHM = "catmull-rom"
 
+ALGORITHMS = [("catmull-rom", "Catmull-Rom"), ("bezier", "Bézier"), ("nurbs", "NURBS")]
+
+
+def loadAlgorithm():
+    """Curve algorithm saved for the toolbar selector ('catmull-rom', 'bezier' or 'nurbs')."""
+    value = QgsSettings().value("curveselector/curveAlgorithm", DEFAULT_ALGORITHM, type=str)
+    return value if any(value == key for key, _ in ALGORITHMS) else DEFAULT_ALGORITHM
+
+
+def saveAlgorithm(value):
+    if any(value == key for key, _ in ALGORITHMS):
+        QgsSettings().setValue("curveselector/curveAlgorithm", value)
+
+
 SETTINGS = [
-    ("curveselector/curveAlgorithm", "CurveAlgorithmCombo", str, DEFAULT_ALGORITHM),
     ("curveselector/nodes", "NodeSpinBox", int, 10),
     ("curveselector/lineWidth", "LineWidthSpinBox", int, 1),
     ("curveselector/curveTension", "TightnessSpinBox", float, 0.5),

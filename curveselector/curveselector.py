@@ -16,7 +16,7 @@ import os.path
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import Qt, QCoreApplication, QTranslator
 from qgis.PyQt.QtGui import QIcon, QDesktopServices, QCursor
-from qgis.PyQt.QtWidgets import QAction, QActionGroup, QMenu, QToolButton, QWidgetAction
+from qgis.PyQt.QtWidgets import QAction, QActionGroup, QComboBox, QLabel, QMenu, QToolButton, QWidgetAction
 from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsFeature, QgsVectorLayerUtils,
                        QgsFeatureRequest, QgsGeometry, QgsLineString, QgsMessageLog, QgsPoint,
                        QgsPointLocator, QgsPointXY, QgsProject, QgsSettings, QgsTracer,
@@ -26,6 +26,7 @@ from qgis.gui import (QgsGui, QgsMapCanvasTracer, QgsMapToolCapture, QgsRubberBa
 
 from .curveselector_settings_dialog import CurveSelectorSettingsDialog
 from . import shortcut_utils as sc
+from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
 from .doc import doc_url, qgis_language
 from .spline import (Node, segments, join, sample_along, catmullRomSpline,  # noqa: F401
                      DEFAULT_ALGORITHM)
@@ -222,6 +223,20 @@ class CurveSelector:
         self.toolbar.addAction(self.toolButtonAction)
         self.toolbar.addAction(self.showHideVertices)
         self.toolbar.addAction(self.settings_action)
+        # Curve algorithm right in the toolbar so it can be switched on the fly
+        self.algorithmLabel = QLabel(self.tr("Curve:"), self.toolbar)
+        self.algorithmLabel.setObjectName("CurveSelectorAlgorithmLabel")
+        self.algorithmCombo = QComboBox(self.toolbar)
+        self.algorithmCombo.setObjectName("CurveSelectorAlgorithmCombo")
+        self.algorithmCombo.setToolTip(self.tr("Curve algorithm used between clicked points"))
+        for value, label in ALGORITHMS:
+            self.algorithmCombo.addItem(label, value)
+        index = self.algorithmCombo.findData(loadAlgorithm())
+        if index >= 0:
+            self.algorithmCombo.setCurrentIndex(index)
+        self.algorithmCombo.currentIndexChanged.connect(self.algorithmChanged)
+        self.toolbar.addWidget(self.algorithmLabel)
+        self.toolbar.addWidget(self.algorithmCombo)
         self.iface.pluginHelpMenu().addAction(self.helpAction)
 
         self.settingsDialog = CurveSelectorSettingsDialog(self.actionsByName, main_window)
@@ -416,6 +431,20 @@ class CurveSelector:
     def updateCurve(self, *args):
         self.customMapTool.refreshPreview()
 
+    def algorithm(self):
+        """Curve algorithm chosen in the toolbar selector."""
+        combo = getattr(self, "algorithmCombo", None)
+        if combo is not None:
+            data = combo.currentData()
+            if data:
+                return str(data)
+        return loadAlgorithm()
+
+    def algorithmChanged(self, *args):
+        """Toolbar selector changed: persist it and refresh the live preview."""
+        saveAlgorithm(self.algorithm())
+        self.updateCurve()
+
     def restoreLastTool(self, *args):
         self.updateState()
         if self.mapTool is self.customMapTool:
@@ -554,12 +583,17 @@ class CurveSelectorTool(QgsMapToolCapture):
 
     def algorithm(self):
         """Selected curve algorithm ('catmull-rom', 'bezier' or 'nurbs')."""
-        if self._dialogAlive() and hasattr(self.settingsDialog, "CurveAlgorithmCombo"):
-            data = self.settingsDialog.CurveAlgorithmCombo.currentData()
+        combo = getattr(self, "algorithmCombo", None)
+        if combo is not None:
+            data = combo.currentData()
             if data:
                 return str(data)
-        value = QgsSettings().value("curveselector/curveAlgorithm", DEFAULT_ALGORITHM, type=str)
-        return str(value or DEFAULT_ALGORITHM)
+        return loadAlgorithm()
+
+    def algorithmChanged(self, *args):
+        """Toolbar selector changed: persist it and refresh the live preview."""
+        saveAlgorithm(self.algorithm())
+        self.updateCurve()
 
     def samples(self):
         """Points computed per curve segment: the intermediate nodes + both ends."""
@@ -1407,13 +1441,13 @@ class CurveSelectorTool(QgsMapToolCapture):
             old = before[fid]
             new = after[fid]
             lost = old.difference(new)
-            gained = new.difference(old)
             if not lost.isEmpty() and lost.area() > 0:
                 delta, mode = lost, 'give'
-            elif not gained.isEmpty() and gained.area() > 0:
-                delta, mode = gained, 'take'
             else:
-                continue
+                gained = new.difference(old)
+                if gained.isEmpty() or gained.area() <= 0:
+                    continue
+                delta, mode = gained, 'take'
             delta_box = delta.boundingBox()
             delta_area = delta.area()
             request = QgsFeatureRequest().setFilterRect(delta_box).setNoAttributes()
@@ -1497,13 +1531,6 @@ class CurveSelectorTool(QgsMapToolCapture):
         layer.beginEditCommand(tr("CurveSelector : Reshape added"))
         reshaped = 0
         polygon_layer = layer.geometryType() == Qgis.GeometryType.Polygon
-        # Avoid-intersection layers are queried once for the whole reshape (was once per candidate feature).
-        blockers = None
-        if polygon_layer and features:
-            big = features[0].geometry().boundingBox()
-            for other_feature in features[1:]:
-                big.combineExtentWith(other_feature.geometry().boundingBox())
-            blockers = self._avoidBlockers(layer, big)
         before = {}
         after = {}
         for feature in features:
@@ -1523,7 +1550,11 @@ class CurveSelectorTool(QgsMapToolCapture):
                 else:
                     continue
             if polygon_layer and not loop_used:
-                geometry = self._avoidIntersections(geometry, layer, feature.id(), blockers)
+                # Query the avoid-intersection blockers for this (small) reshaped geometry only: the
+                # union bbox of all candidates can cover huge neighbours (a 4.6 km2 parcel) and pull
+                # in hundreds of unrelated features.
+                block = self._avoidBlockers(layer, geometry.boundingBox())
+                geometry = self._avoidIntersections(geometry, layer, feature.id(), block)
                 if geometry.isEmpty():
                     continue
             geometry = self._coerce(geometry, layer)

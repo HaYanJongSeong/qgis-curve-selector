@@ -17,8 +17,8 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 | 알고리즘 | 특징 |
 |---|---|
 | Catmull-Rom | 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값, 원래 엔진) |
-| Bézier | 클릭한 점을 지나는 3차 Bézier 조각 연결. 제어점은 Catmull-Rom 접선에서 계산 |
-| NURBS | 가중치 1인 보간 B-스플라인. 열린 도형은 clamped 균일 knot, 닫힌 링은 주기적 균일 knot + de Boor 샘플링 |
+| Bézier | 클릭한 점을 지나는 3차 Bézier 조각 연결. 대칭 핸들: 핸들 = (다음 − 이전) × tension / 3 |
+| NURBS | QGIS 방식: 클릭한 점이 제어점, 차수 3, clamped 균일 knot, de Boor 샘플링. 곡선은 제어점을 지나지 않고 점 쪽으로 휘어짐(닫힌 링은 첫 제어점을 뒤에 추가) |
 
 ## 기능
 
@@ -77,8 +77,8 @@ CurveSelector is a QGIS plugin to digitize lines and polygons mixing **smooth cu
 Pick the curve algorithm in the settings dialog (shortcut `P`):
 
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
-- **Bézier**: cubic Bézier chain through the nodes; control points derived from Catmull-Rom tangents
-- **NURBS**: interpolating B-spline with unit weights, clamped uniform knot vector (open) or periodic uniform knot vector (closed rings), de Boor sampling
+- **Bézier**: cubic Bézier chain through the nodes with symmetric handles (uniform tangent: handle = (next − previous) × tension / 3)
+- **NURBS**: QGIS-style control-point NURBS — clicked points are control points (degree 3, clamped uniform knots, de Boor sampling; a closed ring appends the first control point). The curve is attracted to but does not pass through the points
 
 The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.
 
