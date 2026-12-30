@@ -93,7 +93,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 
 ## 설치
 
-1. Releases에서 `CurveSelector-1.1.zip`을 받습니다. GitHub가 자동으로 만드는 Source code ZIP은 설치 파일이 아닙니다.
+1. [최신 릴리스](https://github.com/HaYanJongSeong/qgis-curve-selector/releases/latest)에서 최신 `CurveSelector-<버전>.zip`을 받습니다. GitHub가 자동으로 만드는 Source code ZIP은 설치 파일이 아닙니다.
 2. QGIS의 **플러그인 → 플러그인 관리 및 설치 → ZIP 파일에서 설치**에서 고릅니다.
 3. QGIS를 다시 시작합니다.
 
@@ -115,7 +115,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 
 ```bash
 python3 tests/test_curves.py        # 오프라인 테스트 37건 (QGIS 불필요)
-python3 make_release.py --no-doc    # dist/CurveSelector-1.1.zip
+python3 make_release.py --no-doc    # dist/CurveSelector-<버전>.zip
 ```
 
 QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)에서 기하 로직을 시험했고, Windows 성워크의 QGIS 4.5 개발판에서 실사용 검증했습니다. QGIS 3.30~3.x와 macOS는 시험하지 않았습니다.
@@ -163,13 +163,13 @@ Fork of Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D). Added in this fo
 - avoid-intersection features are fetched once per operation (cached by bbox) instead of once per candidate feature
 - topological points use the clicked nodes, not the sampled spline vertices (large layers stay fast)
 
-Install the release ZIP through **Plugins → Manage and Install Plugins → Install from ZIP**. Requires QGIS 3.30+ and works on QGIS 4 (Qt5/Qt6). No new external dependency (numpy comes with QGIS and was already used by the original engine).
+Install the latest release ZIP (from [Releases](https://github.com/HaYanJongSeong/qgis-curve-selector/releases/latest)) through **Plugins → Manage and Install Plugins → Install from ZIP**. Requires QGIS 3.30+ and works on QGIS 4 (Qt5/Qt6). No new external dependency (numpy comes with QGIS and was already used by the original engine).
 
 Tests and packaging:
 
 ```bash
 python3 tests/test_curves.py        # 37 offline tests, no QGIS needed
-python3 make_release.py --no-doc    # -> dist/CurveSelector-1.1.zip
+python3 make_release.py --no-doc    # -> dist/CurveSelector-<version>.zip
 ```
 
 License: GNU General Public License v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). See [CREDITS.md](CREDITS.md).
