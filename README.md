@@ -50,7 +50,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 
 알고리즘은 공개된 수학적 방법(아이디어·수식)이며 구현 코드는 독자 작성(복사 아님)입니다. 플러그인 코드 전체는 GNU GPL v2 or later. Fork 원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector 수정 — Copyright (C) 2026 Seong (HaYanJongSeong). 참고한 QGIS 소스·문서(GPL-2.0-or-later)는 동작 정합 목적으로 관찰했고 복사 코드는 없습니다. 상세 내용은 [CREDITS.md](CREDITS.md).
 
-## 곡선 알고리즘 GIF 미리보기 (Curve algorithm previews)
+## 곡선 알고리즘 해설
 
 11개 알고리즘이 곡선을 그리는 모습을 GIF 애니메이션으로 보여 줍니다. 플러그인 안내 창(**?**)에서도 같은 미리보기를 볼 수 있으며, 출처는 [CREDITS.md](CREDITS.md)를 참고하세요.
 
@@ -187,7 +187,7 @@ Pick the curve algorithm in the settings dialog (shortcut `P`):
 
 All algorithms are published mathematical methods (ideas/formulas); CurveSelector's implementation code is original and not copied. The plugin code as a whole is GNU GPL v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). Referenced QGIS sources/docs (GPL-2.0-or-later) were observed for behavior compatibility only; no code was copied. See [CREDITS.md](CREDITS.md) for details.
 
-### Curve algorithm previews
+### Curve algorithm guide
 
 Animated previews of the 11 curve algorithms (the same GIFs shown in the **?** help dialog). Sources: [CREDITS.md](CREDITS.md).
 
