@@ -428,5 +428,40 @@ class TestAddedAlgorithms(unittest.TestCase):
         self.check_algorithm("clothoid")
 
 
+class TestPolygonClosedCapture(unittest.TestCase):
+    """Polygon / Fill Ring capture: the closing segment (last node -> first node) is a curve."""
+
+    RING = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+
+    def nodes(self):
+        return [spline.Node(x, y) for x, y in self.RING]
+
+    def test_closed_join_square_first_equals_last(self):
+        segs = spline.segments(self.nodes(), 0.5, 12, closed=True)
+        self.assertEqual(len(segs), 4)
+        joined = spline.join(segs)
+        self.assertEqual(joined[0], joined[-1])
+
+    def test_closing_segment_is_curved(self):
+        segs = spline.segments(self.nodes(), 0.5, 12, closed=True, algorithm="catmull-rom")
+        closing = segs[-1]
+        np.testing.assert_allclose(closing[0], self.RING[-1])
+        np.testing.assert_allclose(closing[-1], self.RING[0])
+        mid = closing[len(closing) // 2]
+        chord_mid = ((self.RING[-1][0] + self.RING[0][0]) / 2.0,
+                     (self.RING[-1][1] + self.RING[0][1]) / 2.0)
+        deviation = math.hypot(mid[0] - chord_mid[0], mid[1] - chord_mid[1])
+        self.assertGreater(deviation, 1e-3)
+
+    def test_all_algorithms_closed_join_first_equals_last(self):
+        for alg in spline.ALGORITHMS:
+            with self.subTest(algorithm=alg):
+                segs = spline.segments(self.nodes(), 0.5, 12, closed=True, algorithm=alg)
+                self.assertEqual(len(segs), len(self.RING))
+                joined = spline.join(segs)
+                self.assertTrue(np.all(np.isfinite(joined)))
+                self.assertEqual(joined[0], joined[-1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

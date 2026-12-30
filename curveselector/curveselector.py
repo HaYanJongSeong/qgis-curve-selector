@@ -1009,7 +1009,7 @@ class CurveSelectorTool(QgsMapToolCapture):
 
     def _solidPoints(self, light=False):
         """Validated part of the shape (map coordinates)."""
-        if self.closing:
+        if self.closing or (self.isPolygonCapture() and len(self.nodes) >= 3):
             return join(self._segments(self.nodes, closed=True, light=light))
         return join(self._segments(self.nodes, light=light)[:self._finalCount(self.nodes)])
 
@@ -1060,7 +1060,8 @@ class CurveSelectorTool(QgsMapToolCapture):
 
     def _pointsAlong(self):
         """Positions (map CRS) of the points created along the validated part of the curve."""
-        return sample_along(self._solidPoints(), self.spacing(), closed=self.closing)
+        return sample_along(self._solidPoints(), self.spacing(),
+                            closed=self.closing or self.isPolygonCapture())
 
     @staticmethod
     def _setPoints(band, points, geometry_type=Qgis.GeometryType.Line):
@@ -1085,7 +1086,8 @@ class CurveSelectorTool(QgsMapToolCapture):
         points = [QgsPointXY(x, y) for x, y in self._solidPoints()] if self.nodes else []
         if self.snapper.config().selfSnapping() and len(points) >= 2:
             self.extraSnapLayer.setCrs(self.canvas.mapSettings().destinationCrs())
-            if (self.isPolygonCapture() or self.closing) and len(points) >= 3:
+            if (self.isPolygonCapture() or self.closing) and len(points) >= 3 \
+                    and points[0] != points[-1]:
                 points.append(points[0])
             geom = QgsGeometry.fromPolylineXY(points)
         self.extraSnapLayer.changeGeometry(self.mExtraSnapFeatureId, geom)
