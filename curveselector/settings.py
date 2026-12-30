@@ -90,10 +90,3 @@ def saveSettings(widget):
     for key, widgetName, _, _ in SETTINGS:
         if widgetName == widget.objectName():
             QgsSettings().setValue(key, widgetValue(widget))
-
-
-def restoreSettings(widget):
-    for key, widgetName, _, default in SETTINGS:
-        if widgetName == widget.objectName():
-            QgsSettings().remove(key)
-            setWidgetValue(widget, default)

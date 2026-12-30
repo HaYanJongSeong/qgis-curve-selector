@@ -24,7 +24,7 @@ from qgis.PyQt.QtCore import pyqtSignal, Qt, QCoreApplication, QEvent, QSignalBl
 from qgis.PyQt.QtGui import QKeySequence, QIcon, QPixmap, QColor, QFontMetrics, QImage, QPainter
 from qgis.PyQt.QtSvg import QSvgRenderer
 from qgis.core import Qgis, QgsUnitTypes
-from qgis.gui import QgsGui, QgsColorDialog, QgsCollapsibleGroupBox, QgsColorButton, QgsDoubleSpinBox
+from qgis.gui import QgsGui, QgsColorDialog, QgsCollapsibleGroupBox, QgsDoubleSpinBox
 
 from .settings import (ALGORITHMS, SETTINGS, loadAlgorithm, loadValues, saveAlgorithm,
                        saveSettings, widgetValue, setWidgetValue)
@@ -527,10 +527,6 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.layout().invalidate()
         self.layout().activate()
 
-    # backward compatible name (was overriding QWidget.adjustSize)
-    def adjustPageSize(self, *args):
-        self.fitToPage()
-
     # ------------------------------------------------------------------ shortcuts
     def setShortcuts(self):
         """Display the current shortcuts (they may have been changed in the QGIS shortcuts manager)."""
@@ -677,23 +673,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def createLinecolorDialog(self, *args):
         self._createColorDialog(self.LineColorButton)
 
-    def restoreLineColor(self):
-        if self.colorBeforeDialog is not None:
-            self.LineColorButton.setColor(self.colorBeforeDialog)
-
-    def restoreFillColor(self):
-        if self.colorBeforeDialog is not None:
-            self.FillColorButton.setColor(self.colorBeforeDialog)
-
     def restoreSignal(self, *args):
         if self.blocker:
             self.blocker.unblock()
             self.blocker = None
 
     # ------------------------------------------------------------------ key capture
-    def translateModifiers(self, state, text):
-        return sc.translate_modifiers(state, text)
-
     def eventFilter(self, obj, event):
         if obj not in self.sequencesEdit:
             return False

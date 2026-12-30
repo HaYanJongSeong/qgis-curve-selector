@@ -77,9 +77,6 @@ ACTION_LABELS = {
 }
 
 
-SETTINGS_NAME = "CurveSelector"
-
-
 def tr(message):
     return QCoreApplication.translate("CurveSelector", message)
 
@@ -87,12 +84,6 @@ def tr(message):
 def log(*args):
     if DEBUG:
         QgsMessageLog.logMessage(" ".join(str(a) for a in args), PLUGIN_NAME, Qgis.MessageLevel.Info)
-
-
-def is_digitizable(layer):
-    """Vector layer with lines or polygons."""
-    return (isinstance(layer, QgsVectorLayer) and layer.isValid() and layer.isSpatial()
-            and layer.geometryType() in (Qgis.GeometryType.Line, Qgis.GeometryType.Polygon))
 
 
 def is_capture_layer(layer):
@@ -192,7 +183,6 @@ class CurveSelector:
         self.actionsByName = {}
         self.curveHelpDialog = None
         self.curveHelpAction = None
-        self.first_start = None
 
     # noinspection PyMethodMayBeStatic
     def tr(self, message):
@@ -303,7 +293,6 @@ class CurveSelector:
 
         # The same in case of plugin reload
         self.currentLayerChanged(self.canvas.currentLayer())
-        self.first_start = True
 
     def unsetDigitizeModeButton(self):
         """The native "digitize with segment / curve / stream" modes do not apply to this tool."""
@@ -528,22 +517,6 @@ class CurveSelector:
             if default is not None:
                 default.setChecked(True)
 
-    # backward compatible names
-    def updateLineColor(self, value):
-        self.updateStyle()
-
-    def updateFillColor(self, value):
-        self.updateStyle()
-
-    def updateLineWidth(self, value):
-        self.updateStyle()
-
-    def updateCurveTension(self, value):
-        self.updateCurve()
-
-    def updateNodes(self, value):
-        self.updateCurve()
-
     def unload(self):
         """Removes the plugin menu item and icon from QGIS GUI."""
         tool = self.customMapTool
@@ -719,9 +692,6 @@ class CurveSelectorTool(QgsMapToolCapture):
             return self.settingsDialog.FillColorButton.color()
         from qgis.PyQt.QtGui import QColor
         return QgsSettings().value("curveselector/fillColor", QColor(255, 0, 0, 30))
-
-    def getToolButtonAction(self, new_value):
-        self.setMethod(new_value)
 
     def setMethod(self, action):
         self.method = action
@@ -1002,7 +972,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         self.resetMarkersError()
         self.updateExtraSnapLayer()
 
-    def finish(self, closeSmooth=False):
+    def finish(self):
         """
         Right click: build the geometry and apply the method.
         The solid shape ends at the last clicked node (every clicked segment is drawn solid).
@@ -1043,7 +1013,7 @@ class CurveSelectorTool(QgsMapToolCapture):
             return join(self._segments(self.nodes, closed=True, light=light))
         return join(self._segments(self.nodes, light=light)[:self._finalCount(self.nodes)])
 
-    def currentGeometry(self, closeSmooth=False, light=False):
+    def currentGeometry(self, light=False):
         """Geometry of the validated part in map coordinates."""
         points = [QgsPointXY(x, y) for x, y in self._solidPoints(light)]
         if self.isPolygonCapture():
@@ -1502,15 +1472,6 @@ class CurveSelectorTool(QgsMapToolCapture):
             text = tr("선이 어떤 피처와도 교차하지 않습니다 (The line does not intersect any feature).")
         self._bar().pushMessage(title, text, level=Qgis.MessageLevel.Warning, duration=5)
 
-
-    def _editablePolygonLayers(self, layer):
-        """The layer being reshaped plus every other editable polygon vector layer of the project."""
-        layers = [layer]
-        for other in QgsProject.instance().mapLayers().values():
-            if (other is not layer and isinstance(other, QgsVectorLayer) and other.isValid()
-                    and other.isEditable() and other.geometryType() == Qgis.GeometryType.Polygon):
-                layers.append(other)
-        return layers
 
     def _transferReshapedArea(self, layer, before, after, points=None):
         """Topological reshape: merge the area cut off by a reshape into the adjacent editable polygon.

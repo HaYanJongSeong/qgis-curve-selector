@@ -171,10 +171,6 @@ def assign(action, text):
             settings.remove(_settings_key(action))
 
 
-def clear_custom(action):
-    QgsSettings().remove(_settings_key(action))
-
-
 def display_name(target):
     """Human readable name of a QAction / QShortcut found in QgsShortcutsManager."""
     name = ""

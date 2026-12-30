@@ -22,7 +22,6 @@ from qgis.core import QgsApplication, QgsSettings
 # Leave empty while the documentation is not online: the local copy is used.
 ONLINE_DOC_URL = ""
 
-LANGUAGES = ("fr", "en")
 _HELP_DIR = os.path.join(os.path.dirname(__file__), "help", "build", "html")
 
 

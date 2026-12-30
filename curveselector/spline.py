@@ -71,8 +71,6 @@ ALGORITHMS = (
     ALGORITHM_CLOTHOID,
 )
 DEFAULT_ALGORITHM = ALGORITHM_CATMULL_ROM
-# Algorithms whose curve is an approximation (does not pass through the nodes)
-APPROXIMATING_ALGORITHMS = (ALGORITHM_NURBS, ALGORITHM_CHAIKIN, ALGORITHM_BSPLINE)
 
 
 def normalize_algorithm(algorithm):
@@ -211,31 +209,8 @@ def bezierSegment(P0, P1, P2, P3, a, nodes):
 
 
 # ---------------------------------------------------------------------------
-# NURBS / interpolating B-spline (weights = 1, uniform/clamped knot vectors)
+# NURBS evaluation helpers (weights = 1, uniform/clamped knot vectors)
 # ---------------------------------------------------------------------------
-
-def _bspline_basis_values(n_ctrl, degree, knots, u):
-    """All B-spline basis values N_{i, degree}(u) for i = 0 .. n_ctrl-1 (list)."""
-    m = len(knots)
-    last = knots[-1]
-    N = [0.0] * (m - 1)
-    for i in range(m - 1):
-        if knots[i] <= u < knots[i + 1] or (u == last and knots[i] < knots[i + 1] and knots[i + 1] == last):
-            N[i] = 1.0
-    for d in range(1, degree + 1):
-        newN = [0.0] * (len(N) - 1)
-        for i in range(len(newN)):
-            value = 0.0
-            denom1 = knots[i + d] - knots[i]
-            if denom1 > 0 and N[i] != 0.0:
-                value += (u - knots[i]) / denom1 * N[i]
-            denom2 = knots[i + d + 1] - knots[i + 1]
-            if denom2 > 0 and N[i + 1] != 0.0:
-                value += (knots[i + d + 1] - u) / denom2 * N[i + 1]
-            newN[i] = value
-        N = newN
-    return N[:n_ctrl]
-
 
 def _solve_control_points(matrix, points):
     """Solve A * C = P, falling back on least squares if the matrix is singular."""
@@ -243,30 +218,6 @@ def _solve_control_points(matrix, points):
         return np.linalg.solve(matrix, points)
     except np.linalg.LinAlgError:
         return np.linalg.lstsq(matrix, points, rcond=None)[0]
-
-
-def _nurbs_open_control_points(P):
-    """
-    Interpolating B-spline through P (open run).
-
-    Degree min(3, n-1), clamped uniform knot vector, uniform parameters i/(n-1);
-    the control points are solved from the collocation matrix. Weights are 1
-    (NURBS with unit weights reduces to a B-spline).
-    """
-    P = np.asarray(P, dtype=float)
-    n = len(P)
-    degree = min(3, n - 1)
-    interior = n - degree
-    knots = [0.0] * (degree + 1)
-    for j in range(1, interior):
-        knots.append(j / float(interior))
-    knots += [1.0] * (degree + 1)
-    params = [i / float(n - 1) for i in range(n)]
-    matrix = np.empty((n, n), dtype=float)
-    for i, t in enumerate(params):
-        matrix[i] = _bspline_basis_values(n, degree, knots, t)
-    ctrl = _solve_control_points(matrix, P)
-    return ctrl, degree, knots, params
 
 
 def _de_boor(k, u, ctrl, degree, knots):
@@ -277,72 +228,6 @@ def _de_boor(k, u, ctrl, degree, knots):
             i = k - degree + j
             denom = knots[i + degree + 1 - r] - knots[i]
             alpha = 0.0 if denom == 0 else (u - knots[i]) / denom
-            d[j] = (1.0 - alpha) * d[j - 1] + alpha * d[j]
-    return d[degree]
-
-
-def _nurbs_point(ctrl, degree, knots, u):
-    """Evaluate the clamped NURBS (weights 1) at parameter u."""
-    n = len(ctrl)
-    if u >= knots[-1]:
-        k = n - 1
-    else:
-        k = int(np.searchsorted(knots, u, side="right")) - 1
-        if k < degree:
-            k = degree
-        if k > n - 1:
-            k = n - 1
-    return _de_boor(k, u, ctrl, degree, knots)
-
-
-def _uniform_periodic_row(n, degree, m):
-    """
-    B-spline basis row of a periodic (closed) uniform knot vector at parameter u = m.
-    Control indices wrap around modulo n.
-    """
-    cache = {}
-
-    def basis(i, d):
-        key = (i, d)
-        if key in cache:
-            return cache[key]
-        if d == 0:
-            value = 1.0 if i <= m < i + 1 else 0.0
-        else:
-            value = ((m - i) / float(d)) * basis(i, d - 1) \
-                + ((i + d + 1 - m) / float(d)) * basis(i + 1, d - 1)
-        cache[key] = value
-        return value
-
-    row = np.zeros(n, dtype=float)
-    for i in range(m - degree, m + 1):
-        row[i % n] += basis(i, degree)
-    return row
-
-
-def _nurbs_closed_control_points(P, degree=3):
-    """Periodic interpolating uniform B-spline through a closed ring of points."""
-    P = np.asarray(P, dtype=float)
-    n = len(P)
-    matrix = np.empty((n, n), dtype=float)
-    for m in range(n):
-        matrix[m] = _uniform_periodic_row(n, degree, m)
-    ctrl = _solve_control_points(matrix, P)
-    return ctrl, degree
-
-
-def _de_boor_periodic(ctrl, degree, u, n):
-    """de Boor evaluation of the periodic uniform B-spline at parameter u in [0, n)."""
-    k = int(math.floor(u))
-    if k < 0:
-        k = 0
-    if k >= n:
-        k = n - 1
-    d = [np.asarray(ctrl[(k - degree + j) % n], dtype=float) for j in range(degree + 1)]
-    for r in range(1, degree + 1):
-        denom = float(degree + 1 - r)
-        for j in range(degree, r - 1, -1):
-            alpha = (u - (k - degree + j)) / denom
             d[j] = (1.0 - alpha) * d[j - 1] + alpha * d[j]
     return d[degree]
 
@@ -442,20 +327,6 @@ def _cached_bezier_segment(key):
     count = min(MAX_VERTICES_PER_SEGMENT, max(2, int(np.ceil(length / max_spacing)) + 1))
     dense = bezierSegment(P0, P1, P2, P3, tension, min(20000, max(64, 4 * count)))
     return _resample(dense, count)
-
-
-@lru_cache(maxsize=128)
-def _cached_nurbs_closed(points_key):
-    P = np.asarray(points_key, dtype=float).reshape(-1, 2)
-    ctrl, degree = _nurbs_closed_control_points(P, 3)
-    return ctrl, degree
-
-
-@lru_cache(maxsize=128)
-def _cached_nurbs_open(points_key):
-    P = np.asarray(points_key, dtype=float).reshape(-1, 2)
-    ctrl, degree, knots, params = _nurbs_open_control_points(P)
-    return ctrl, degree, tuple(knots), tuple(params)
 
 
 def _sample_span(eval_points, start_point, end_point, samples, max_spacing):
@@ -1233,7 +1104,6 @@ def _qgis_nurbs_setup(ctrl, degree_hint=3):
     degree = min(int(degree_hint), n - 1)
     if degree < 1:
         degree = 1
-    knot_count = n + degree + 1
     knots = [0.0] * (degree + 1)
     num_middle = n - degree - 1
     for i in range(num_middle):
