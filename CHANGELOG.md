@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.2 — 2026-12-30
+
+### Security
+
+- Fixed Bandit B110 (try/except/pass) findings: disconnect, cleanup and topological-editing exceptions now log instead of silently passing (Bandit: 0 issues).
+
+### Changed
+
+- Ponytail review cleanup: removed dead legacy NURBS interpolation helpers and unused compatibility aliases/constants (~200 lines, no behavior change).
+- Archify code-analysis: 14 findings, 3 warnings — large file `curveselector.py` (1707 lines), `_transferReshapedArea` cyclomatic complexity 41, `make_release.py main` complexity 25.
+
 ## 1.1.1 — 2026-12-30
 
 - metadata: removed deprecated supportsQt6 flag (QGIS 4 compatibility determined by qgisMaximumVersion=4.99); repository resubmission.

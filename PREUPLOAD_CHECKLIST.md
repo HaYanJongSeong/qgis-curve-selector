@@ -1,5 +1,15 @@
 # QGIS repository pre-upload checklist — CurveSelector
 
+## 1.1.2 release (2026-12-30)
+
+- Security: Bandit B110 try/except/pass findings replaced by logging (`log(...)` in `curveselector.py`, `logging` debug in the settings dialog); `uvx --quiet bandit -r curveselector` → 0 issues.
+- Cleanup (ponytail review): removed dead legacy NURBS interpolation helpers and unused compatibility aliases/constants (~200 lines); no behavior change, all tests pass.
+- Archify code-analysis: `.archify/code-analysis/analysis/repo.analysis.html` — 14 findings (3 warnings: `curveselector/curveselector.py` 1707 lines, `_transferReshapedArea` complexity 41, `make_release.py main` complexity 25).
+- Metadata: `metadata.txt` version 1.1.2 (`qgisMaximumVersion=4.99`, no `supportsQt6`).
+- Tests: `python3 tests/test_curves.py` → all 37 tests OK.
+- Build: `rm -f dist/*.zip && python3 make_release.py --no-doc` → `dist/CurveSelector-1.1.2.zip`, metadata version 1.1.2.
+- Push/tag/GitHub release/upload are done by the orchestrator.
+
 ## 1.1.1 release (2026-12-30)
 
 - Metadata only: removed deprecated `supportsQt6` flag (`qgisMaximumVersion=4.99` already set); `metadata.txt` version 1.1.1. No code changes.
