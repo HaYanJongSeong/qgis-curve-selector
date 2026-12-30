@@ -32,6 +32,22 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 | B-spline | 균일 3차 B-spline(근사): 양끝은 제어점 반복으로 끝점 고정 |
 | Clothoid | 완화곡선(Euler spiral): 곡률이 호 길이에 비례. 구간별 접선 방향과 선형 곡률 보간을 수치 적분 |
 
+### 알고리즘 출처 (Algorithm sources)
+
+- **Catmull-Rom** — Catmull & Rom (1974); centripetal(alpha=0.5) 변형은 Barry–Goldman (1988)·Yuksel et al. (2011) 계열 참고
+- **Bézier (3점 호)** — Pierre Bézier / Paul de Casteljau의 Bézier 곡선 개념; 3점(시작·통과·끝)을 지나는 2차 Bézier 환산(C = 2·통과점 − (시작+끝)/2)
+- **NURBS (제어점)** — de Boor 알고리즘(Carl de Boor), Cox–de Boor 기저; QGIS "Digitize with NURBS Curve" 동작 참고(QGIS 소스·OGC 문서). QGIS는 GPL-2.0-or-later, 동작 관찰 기반 독자 구현
+- **Akima** — Hiroshi Akima, "A New Method of Interpolation and Smooth Curve Fitting Based on Local Procedures", J. ACM 1970
+- **3-point arc** — QGIS "Digitize with Curve" 문서·소스 동작 참고(3점 외접원 호; QGIS는 GPL-2.0-or-later, 동작 관찰 기반 독자 구현)
+- **Chaikin** — George Chaikin, corner-cutting (1974)
+- **TCB (Kochanek–Bartels)** — Doris H. U. Kochanek & Richard H. Bartels, "Interpolating splines with local tension, continuity, and bias control", SIGGRAPH 1984
+- **Monotone (PCHIP)** — F. N. Fritsch & R. E. Carlson (1980) monotone cubic; Fritsch–Butland (1984) PCHIP
+- **Natural cubic spline** — 표준 natural cubic spline(양끝 2차 도함수 0 경계), Isaac Schoenberg 계열(1946)
+- **B-spline** — uniform cubic B-spline, Cox–de Boor 기저
+- **Clothoid** — Euler/Cornu 나선(호 길이에 비례한 곡률), Fresnel 적분 — 도로 선형 설계(완화곡선)에서 유래
+
+알고리즘은 공개된 수학적 방법(아이디어·수식)이며 구현 코드는 독자 작성(복사 아님)입니다. 플러그인 코드 전체는 GNU GPL v2 or later. Fork 원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector 수정 — Copyright (C) 2026 Seong (HaYanJongSeong). 참고한 QGIS 소스·문서(GPL-2.0-or-later)는 동작 정합 목적으로 관찰했고 복사 코드는 없습니다. 상세 내용은 [CREDITS.md](CREDITS.md).
+
 ## 기능
 
 - 곡선과 직선을 한 도형 안에서 섞어 그리고, 그리는 동안 미리보기 표시
@@ -101,6 +117,22 @@ Pick the curve algorithm in the settings dialog (shortcut `P`):
 - **Natural cubic**: natural cubic spline (C2 everywhere, zero second derivative at both ends), passes through the points
 - **B-spline**: uniform cubic B-spline (approximating), end points clamped by duplicated control points
 - **Clothoid**: Euler spiral (curvature proportional to arc length), per-interval tangent directions with linear curvature interpolation, numerically integrated
+
+### Algorithm sources
+
+- **Catmull-Rom** — Catmull & Rom (1974); centripetal (alpha=0.5) variant after Barry–Goldman (1988) / Yuksel et al. (2011)
+- **Bézier (3-point arc)** — Bézier / de Casteljau curve concept; quadratic Bézier through 3 clicks (C = 2·through − (start+end)/2)
+- **NURBS (control points)** — de Boor algorithm (Carl de Boor), Cox–de Boor basis; QGIS "Digitize with NURBS Curve" behavior reference (QGIS sources/docs, GPL-2.0-or-later); behavior observed, independent implementation
+- **Akima** — Hiroshi Akima, "A New Method of Interpolation and Smooth Curve Fitting Based on Local Procedures", J. ACM 1970
+- **3-point arc** — QGIS "Digitize with Curve" docs/source behavior reference (circumcircle arc through 3 points; QGIS GPL-2.0-or-later, behavior observed, independent implementation)
+- **Chaikin** — George Chaikin, corner-cutting (1974)
+- **TCB (Kochanek–Bartels)** — Kochanek & Bartels, "Interpolating splines with local tension, continuity, and bias control", SIGGRAPH 1984
+- **Monotone (PCHIP)** — Fritsch & Carlson (1980) monotone cubic; Fritsch–Butland (1984) PCHIP
+- **Natural cubic spline** — standard natural cubic spline (zero second derivative at both ends), Schoenberg (1946) family
+- **B-spline** — uniform cubic B-spline, Cox–de Boor basis
+- **Clothoid** — Euler/Cornu spiral (curvature proportional to arc length), Fresnel integral — from road alignment transition curves
+
+All algorithms are published mathematical methods (ideas/formulas); CurveSelector's implementation code is original and not copied. The plugin code as a whole is GNU GPL v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). Referenced QGIS sources/docs (GPL-2.0-or-later) were observed for behavior compatibility only; no code was copied. See [CREDITS.md](CREDITS.md) for details.
 
 The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.
 
