@@ -12,6 +12,7 @@
 # (at your option) any later version.
 # ---------------------------------------------------------------------------
 import configparser
+import logging
 import os
 
 from qgis.PyQt import uic, sip
@@ -35,6 +36,7 @@ FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'curveselector_settings_dialog_base.ui'))
 
 ICONS = os.path.join(os.path.dirname(__file__), "icons", "")
+_log = logging.getLogger(__name__)
 QWIDGETSIZE_MAX = 16777215
 POINTS_ALONG_CURVE = "Points along the curve"
 # Group box whose shortcuts may be a single modifier (Ctrl, Shift, Alt)
@@ -849,8 +851,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         if self.iface is not None:
             try:
                 self.iface.mapCanvas().currentLayerChanged.disconnect(self.updatePointsSpacingState)
-            except TypeError:
-                pass
+            except TypeError as exc:
+                _log.debug("cleanup: currentLayerChanged disconnect failed: %s", exc)
 
     def updatePointsSpacingState(self, *args):
         """The spacing of the points is only used by the method of the point layers."""

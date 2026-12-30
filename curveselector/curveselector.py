@@ -365,8 +365,8 @@ class CurveSelector:
             for signal, slot in self._layerSignals(self.watchedLayer):
                 try:
                     signal.disconnect(slot)
-                except TypeError:
-                    pass
+                except TypeError as exc:
+                    log("_unwatchLayer: disconnect failed", exc)
         self.watchedLayer = None
         self.hasGeometriesCache = None
 
@@ -558,8 +558,8 @@ class CurveSelector:
                              (self.editButton.toggled, self.editMode)):
             try:
                 signal.disconnect(slot)
-            except TypeError:
-                pass
+            except TypeError as exc:
+                log("unload: disconnect failed", exc)
         self._unwatchLayer()
 
         for action in self.allActions:
@@ -647,13 +647,13 @@ class CurveSelectorTool(QgsMapToolCapture):
                              (QgsProject.instance().snappingConfigChanged, self.updateExtraSnapLayer)):
             try:
                 signal.disconnect(slot)
-            except TypeError:
-                pass
+            except TypeError as exc:
+                log("cleanup: disconnect failed", exc)
         self.stopCapturing()
         try:
             self.snapper.removeExtraSnapLayer(self.extraSnapLayer)
-        except RuntimeError:
-            pass
+        except RuntimeError as exc:
+            log("cleanup: removeExtraSnapLayer failed", exc)
         for item in (self.rubberBand, self.tempRubberBand, self.pointsBand):
             self._removeItem(item)
         self.snapIndicator.setMatch(QgsPointLocator.Match())
@@ -1420,8 +1420,9 @@ class CurveSelectorTool(QgsMapToolCapture):
             if not xform.isShortCircuited():
                 raw = [xform.transform(point) for point in raw]
             self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
-        except Exception:
-            pass
+        except Exception as exc:
+            log("_nodeTopologicalPoints failed", exc)
+            return
 
     def _topologicalPoints(self, geometry):
         """Mirror the native topological editing: add the vertices of the new geometry to the
@@ -1436,10 +1437,10 @@ class CurveSelectorTool(QgsMapToolCapture):
                     continue
                 try:
                     other.addTopologicalPoints(geometry)
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                except Exception as exc:
+                    log("_topologicalPoints: addTopologicalPoints failed", other.id(), exc)
+        except Exception as exc:
+            log("_topologicalPoints failed", exc)
 
     def _addRing(self, layer, ring):
         features = self._candidates(layer, ring)
@@ -1726,8 +1727,8 @@ class CurveSelectorTool(QgsMapToolCapture):
                 for other in others:
                     try:
                         other.addTopologicalPoints(point)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        log("_split: addTopologicalPoints failed", other.id(), exc)
         if result == Qgis.GeometryOperationResult.Success:
             layer.endEditCommand()
             return True
