@@ -432,6 +432,7 @@ class TestPolygonClosedCapture(unittest.TestCase):
     """Polygon / Fill Ring capture: the closing segment (last node -> first node) is a curve."""
 
     RING = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    APPROX = ("nurbs", "chaikin", "bspline")
 
     def nodes(self):
         return [spline.Node(x, y) for x, y in self.RING]
@@ -461,6 +462,37 @@ class TestPolygonClosedCapture(unittest.TestCase):
                 joined = spline.join(segs)
                 self.assertTrue(np.all(np.isfinite(joined)))
                 self.assertEqual(joined[0], joined[-1])
+
+    def test_preview_closing_segment_curved_all_algorithms(self):
+        """Drawing preview (3 clicked nodes + cursor): the dotted closing segment is the
+        closed-spline closing segment, joined after the cursor preview."""
+        clicked = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
+        cursor = (0.0, 10.0)
+        preview = [spline.Node(x, y) for x, y in clicked + [cursor]]
+        for alg in spline.ALGORITHMS:
+            with self.subTest(algorithm=alg):
+                open_segs = spline.segments(preview, 0.5, 12, algorithm=alg)
+                temp = spline.join(open_segs[2:])          # last click -> cursor
+                closed = spline.segments(preview, 0.5, 12, closed=True, algorithm=alg)
+                self.assertEqual(len(closed), len(preview))
+                closing = closed[-1]
+                self.assertTrue(np.all(np.isfinite(closing)))
+                joined = spline.join([temp, closing])
+                self.assertTrue(np.all(np.isfinite(joined)))
+                if alg not in self.APPROX:
+                    self.assertTrue(np.allclose(closing[0], cursor))
+                    self.assertTrue(np.allclose(closing[-1], clicked[0]))
+                    self.assertTrue(np.allclose(joined[0], clicked[-1]))
+                    self.assertAlmostEqual(joined[-1][0], clicked[0][0])
+                    self.assertAlmostEqual(joined[-1][1], clicked[0][1])
+                    # no duplicate cursor joint where temp and closing meet
+                    self.assertEqual(sum(1 for p in joined
+                                         if math.hypot(p[0] - cursor[0], p[1] - cursor[1]) < 1e-9), 1)
+                # cursor == last click: empty temp -> closing alone is the preview
+                closed_only = spline.segments([spline.Node(x, y) for x, y in clicked],
+                                              0.5, 12, closed=True, algorithm=alg)
+                self.assertEqual(len(closed_only), len(clicked))
+                self.assertTrue(np.all(np.isfinite(spline.join([[], closed_only[-1]]))))
 
 
 if __name__ == "__main__":

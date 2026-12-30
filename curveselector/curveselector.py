@@ -1050,7 +1050,14 @@ class CurveSelectorTool(QgsMapToolCapture):
             fixed = self._finalCount(self.nodes)
             solid = join(segs[:fixed]) or [self.nodes[0].xy()]
             temp = join(segs[fixed:])
-            if polygon and temp:
+            if polygon and n >= 3:
+                # dotted closing preview: sample the closed curve so the segment that
+                # closes the ring is drawn curved, like the polygon it will become
+                closed_segs = self._segments(nodes, closed=True)
+                closing = closed_segs[-1] if closed_segs else None
+                if closing is not None:
+                    temp = join([temp, closing])
+            elif polygon and temp:
                 temp = temp + [self.nodes[0].xy()]
             self._setPoints(self.rubberBand, solid, geometry_type)
             self._setPoints(self.tempRubberBand, temp, geometry_type)
