@@ -1,5 +1,12 @@
 # QGIS repository pre-upload checklist — CurveSelector
 
+## 1.1.1 release (2026-12-30)
+
+- Metadata only: removed deprecated `supportsQt6` flag (`qgisMaximumVersion=4.99` already set); `metadata.txt` version 1.1.1. No code changes.
+- Tests: `python3 tests/test_curves.py` → all 37 tests OK.
+- Build: `rm -f dist/*.zip && python3 make_release.py --no-doc` → `dist/CurveSelector-1.1.1.zip`, metadata version 1.1.1, no `supportsQt6` in zipped metadata.
+- Purpose: repository resubmission to clear the deprecated-metadata warning.
+
 ## 1.1 release (2026-12-30)
 
 - Tests: `python3 tests/test_curves.py` → 37 tests OK (0 failures, no QGIS needed).

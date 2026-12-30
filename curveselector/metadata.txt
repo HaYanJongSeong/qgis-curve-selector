@@ -8,10 +8,8 @@
 name=CurveSelector
 qgisMinimumVersion=3.30
 qgisMaximumVersion=4.99
-# QGIS 4 / Qt6 compatible (flag used by the QGIS 3.x Qt6 builds, kept for them)
-supportsQt6=True
 description=곡선 알고리즘(Catmull-Rom, Bézier, NURBS, Akima, 3점 원호, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)을 골라 곡선과 직선 형상을 그리고, 알고리즘별 GIF 미리보기 도움말을 제공합니다 (Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid) and a help dialog with per-algorithm GIF previews)
-version=1.1
+version=1.1.1
 author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
 email=kjs4075@live.com
 

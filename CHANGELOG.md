@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 — 2026-12-30
+
+- metadata: removed deprecated supportsQt6 flag (QGIS 4 compatibility determined by qgisMaximumVersion=4.99); repository resubmission.
+
 ## 1.1 — 2026-12-30
 
 ### Added
