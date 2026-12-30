@@ -1,12 +1,12 @@
 # CurveSelector
 
-QGIS 플러그인입니다. 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리고, 설정에서 고른 곡선 알고리즘(Catmull-Rom · Bézier · NURBS)으로 그립니다.
+QGIS 플러그인입니다. 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리고, 툴바 콤보나 설정에서 고른 곡선 알고리즘(11종)으로 그립니다.
 
 [설치 ZIP](https://github.com/HaYanJongSeong/qgis-curve-selector/releases/latest) · [변경 이력](CHANGELOG.md) · [오류 제보](https://github.com/HaYanJongSeong/qgis-curve-selector/issues) · [English](#english)
 
 ## 개요
 
-CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리는 플러그인입니다. 클릭한 점을 그대로 지나가는 곡선을 만들고 설정에서 Catmull-Rom, Bézier, NURBS 가운데 곡선 알고리즘을 고릅니다. 설정을 바꾸면 같은 단축키(D 자유 그리기, H 구멍 추가, F 구멍 채우기, R 리셰이프, O 분할, N 곡선 위 점 배치)를 눌렀을 때 고른 알고리즘으로 바로 그리기가 시작됩니다.
+CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리는 플러그인입니다. 클릭한 점을 그대로 지나가는 곡선을 만들고 툴바 콤보나 설정에서 Catmull-Rom, Bézier, NURBS를 비롯한 11가지 곡선 알고리즘 가운데 고릅니다. 설정을 바꾸면 같은 단축키(D 자유 그리기, H 구멍 추가, F 구멍 채우기, R 리셰이프, O 분할, N 곡선 위 점 배치)를 눌렀을 때 고른 알고리즘으로 바로 그리기가 시작됩니다.
 
 원래 Catmull-Digitize(Sébastien Poudroux / Kheper 3D)를 바탕으로 만든 포크입니다. 위상 편집, 리셰이프 면적 자동 이관, 안쪽에서 시작하는 리셰이프, GeometryCollection 정리, avoid-intersections 성능 개선 같은 수정이 들어 있습니다. QGIS 3.30 이상과 QGIS 4에서 동작하며, 새로 설치해야 할 외부 라이브러리는 없습니다.
 
@@ -19,6 +19,14 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 | Catmull-Rom | 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값, 원래 엔진) |
 | Bézier | 클릭만: 연속 3점(시작·통과점·끝)을 지나는 2차 Bézier 호. QGIS Digitize with Curve 3점 방식과 같은 클릭 리듬(첫 호 3클릭, 다음 호부터 2클릭) |
 | NURBS | QGIS 방식: 클릭한 점이 제어점, 차수 3, clamped 균일 knot, de Boor 샘플링. 곡선은 제어점을 지나지 않고 점 쪽으로 휘어짐(닫힌 링은 첫 제어점을 뒤에 추가) |
+| Akima | Akima 국소 3차 스플라인: 양옆 기울기 2개씩(5기울기)을 가중평균한 접선으로 점을 지나며 국소적으로 흔들림을 억제 |
+| 3-point arc | QGIS Digitize with Curve식 3점(시작·통과·끝) 외접원 원호. 일직선이면 선분. 첫 3클릭=호, 이후 2클릭=호 |
+| Chaikin | Chaikin corner-cutting 세분화(극한 2차 B-spline, 근사). 클릭한 끝점은 고정 |
+| TCB | Kochanek-Bartels(cardinal 확장): tension은 플러그인 tension 값, bias·continuity는 0. 점 통과 |
+| Monotone | Fritsch-Carlson monotone cubic(PCHIP): 극값에서 접선 0, 구간별 단조 보존. 점 통과 |
+| Natural cubic | natural cubic spline: 전 구간 C2, 양끝 2차도함수 0. 점 통과 |
+| B-spline | 균일 3차 B-spline(근사): 양끝은 제어점 반복으로 끝점 고정 |
+| Clothoid | 완화곡선(Euler spiral): 곡률이 호 길이에 비례. 구간별 접선 방향과 선형 곡률 보간을 수치 적분 |
 
 ## 기능
 
@@ -58,7 +66,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 ## 개발
 
 ```bash
-python3 tests/test_curves.py        # 오프라인 테스트 23건 (QGIS 불필요)
+python3 tests/test_curves.py        # 오프라인 테스트 35건 (QGIS 불필요)
 python3 make_release.py --no-doc    # dist/CurveSelector-1.0.0.zip
 ```
 
@@ -79,6 +87,14 @@ Pick the curve algorithm in the settings dialog (shortcut `P`):
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
 - **Bézier**: click-only 3-point arc style: 3 consecutive clicks are start / a point the curve passes through / end (quadratic Bézier through them); after the first arc each new arc reuses the end point and needs 2 more clicks — same click rhythm as QGIS "Digitize with Curve", drawn as Bézier. An incomplete tail is joined straight.
 - **NURBS**: QGIS-style control-point NURBS — clicked points are control points (degree 3, clamped uniform knots, de Boor sampling; a closed ring appends the first control point). The curve is attracted to but does not pass through the points
+- **Akima**: local Akima cubic spline; tangents are weighted averages of neighbouring 5 slopes, passes through the points
+- **3-point arc**: QGIS "Digitize with Curve" style circular arc through 3 consecutive clicks (start / through / end), straight if collinear; first 3 clicks = arc, then 2 clicks per arc
+- **Chaikin**: Chaikin corner-cutting subdivision (quadratic B-spline limit, approximating), end points fixed
+- **TCB**: Kochanek-Bartels (cardinal extension); uses the plugin tension value, bias = continuity = 0, passes through the points
+- **Monotone**: Fritsch-Carlson monotone cubic (PCHIP, zero tangent at extrema), passes through the points
+- **Natural cubic**: natural cubic spline (C2 everywhere, zero second derivative at both ends), passes through the points
+- **B-spline**: uniform cubic B-spline (approximating), end points clamped by duplicated control points
+- **Clothoid**: Euler spiral (curvature proportional to arc length), per-interval tangent directions with linear curvature interpolation, numerically integrated
 
 The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.
 
@@ -96,7 +112,7 @@ Install the release ZIP through **Plugins → Manage and Install Plugins → Ins
 Tests and packaging:
 
 ```bash
-python3 tests/test_curves.py        # 23 offline tests, no QGIS needed
+python3 tests/test_curves.py        # 35 offline tests, no QGIS needed
 python3 make_release.py --no-doc    # -> dist/CurveSelector-1.0.0.zip
 ```
 

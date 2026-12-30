@@ -10,14 +10,14 @@ qgisMinimumVersion=3.30
 qgisMaximumVersion=4.99
 # QGIS 4 / Qt6 compatible (flag used by the QGIS 3.x Qt6 builds, kept for them)
 supportsQt6=True
-description=Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS)
+description=Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)
 version=1.0.0
 author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
 email=kjs4075@live.com
 
-about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs: start / through / end, same click rhythm as QGIS Digitize with Curve) and NURBS (QGIS-style control points, clamped uniform knots, de Boor sampling).
+about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs: start / through / end, same click rhythm as QGIS Digitize with Curve), NURBS (QGIS-style control points, clamped uniform knots, de Boor sampling), Akima (local cubic spline with weighted 5-slope tangents), 3-point arc (QGIS-style circumcircle arc through start / through / end, straight if collinear), Chaikin (corner-cutting subdivision approximating a quadratic B-spline, fixed end points), TCB (Kochanek-Bartels with plugin tension, bias = continuity = 0), Monotone (Fritsch-Carlson PCHIP, zero tangent at extrema), Natural cubic (C2, zero end second derivatives), B-spline (uniform cubic approximating B-spline with duplicated end points) and Clothoid (Euler spiral, linear curvature with numerical integration).
     Features:
-    - three curve algorithms: Catmull-Rom, Bézier and NURBS (chosen in the toolbar selector)
+    - eleven curve algorithms: Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline and Clothoid (chosen in the toolbar selector or settings)
     - curved and straight segments in the same shape, live preview while drawing
     - smooth closing of polygons (requires snapping and self-snapping)
     - snapping and tracing support, avoid intersections respected
@@ -43,7 +43,7 @@ changelog=
         - Kept fork patches: topological editing, avoid-blockers cache, topological reshape transfer, loop-union reshape
         - All original shortcuts and actions unchanged (D, H, F, R, O, N, P)
 # Tags are comma separated with spaces allowed
-tags=digitizing, editing, curve, spline, catmull-rom, bezier, nurbs, polygon, line, archaeology, drawing
+tags=digitizing, editing, curve, spline, catmull-rom, bezier, nurbs, akima, arc, chaikin, tcb, pchip, natural-cubic, b-spline, clothoid, polygon, line, archaeology, drawing
 
 homepage=https://github.com/HaYanJongSeong/qgis-curve-selector
 category=Vector

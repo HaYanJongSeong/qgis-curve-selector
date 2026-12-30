@@ -24,11 +24,16 @@ Between two breaks (cusp nodes, traced segments, ends of the line) the nodes are
 joined by the selected curve algorithm:
 
 - ``catmull-rom`` (default): centripetal Catmull-Rom spline (original engine).
-- ``bezier``: cubic Bezier chain passing through the clicked nodes; control
-  points are derived from the Catmull-Rom tangents.
-- ``nurbs``: interpolating rational B-spline (weights = 1, uniform clamped
-  knot vector, de Boor sampling; closed rings use a periodic uniform knot
-  vector).
+- ``bezier``: click-only 3-point arcs drawn as quadratic Bezier curves.
+- ``nurbs``: QGIS-style NURBS (clicked points are control points, de Boor).
+- ``akima``: Akima local cubic spline (weighted 5-slope tangents).
+- ``arc3``: 3-point circular arc (start/through/end, straight if collinear).
+- ``chaikin``: Chaikin corner-cutting subdivision (quadratic B-spline limit).
+- ``tcb``: Kochanek-Bartels spline (tension, bias = continuity = 0).
+- ``pchip``: Fritsch-Carlson monotone cubic interpolation.
+- ``natural``: natural cubic spline (C2, zero end second derivatives).
+- ``bspline``: uniform cubic B-spline (duplicated end points clamp the ends).
+- ``clothoid``: Euler spiral segment (linear curvature, numerical integration).
 
 The whole geometry is recomputed from the node list, which keeps undo, live
 parameter changes and smooth closing simple and reliable.
@@ -44,8 +49,30 @@ import numpy as np
 ALGORITHM_CATMULL_ROM = "catmull-rom"
 ALGORITHM_BEZIER = "bezier"
 ALGORITHM_NURBS = "nurbs"
-ALGORITHMS = (ALGORITHM_CATMULL_ROM, ALGORITHM_BEZIER, ALGORITHM_NURBS)
+ALGORITHM_AKIMA = "akima"
+ALGORITHM_ARC3 = "arc3"
+ALGORITHM_CHAIKIN = "chaikin"
+ALGORITHM_TCB = "tcb"
+ALGORITHM_PCHIP = "pchip"
+ALGORITHM_NATURAL = "natural"
+ALGORITHM_BSPLINE = "bspline"
+ALGORITHM_CLOTHOID = "clothoid"
+ALGORITHMS = (
+    ALGORITHM_CATMULL_ROM,
+    ALGORITHM_BEZIER,
+    ALGORITHM_NURBS,
+    ALGORITHM_AKIMA,
+    ALGORITHM_ARC3,
+    ALGORITHM_CHAIKIN,
+    ALGORITHM_TCB,
+    ALGORITHM_PCHIP,
+    ALGORITHM_NATURAL,
+    ALGORITHM_BSPLINE,
+    ALGORITHM_CLOTHOID,
+)
 DEFAULT_ALGORITHM = ALGORITHM_CATMULL_ROM
+# Algorithms whose curve is an approximation (does not pass through the nodes)
+APPROXIMATING_ALGORITHMS = (ALGORITHM_NURBS, ALGORITHM_CHAIKIN, ALGORITHM_BSPLINE)
 
 
 def normalize_algorithm(algorithm):
@@ -56,9 +83,33 @@ def normalize_algorithm(algorithm):
         return ALGORITHM_CATMULL_ROM
     if value in ("bezier", "bézier", "cubic-bezier"):
         return ALGORITHM_BEZIER
-    if value in ("nurbs", "b-spline", "bspline", "nurbs-curve"):
+    if value in ("nurbs", "nurbs-curve"):
         return ALGORITHM_NURBS
+    if value in ("akima", "akima-spline"):
+        return ALGORITHM_AKIMA
+    if value in ("arc3", "arc-3", "3-point-arc", "3-point-circle", "3point-arc"):
+        return ALGORITHM_ARC3
+    if value in ("chaikin", "chaikin-corner-cutting"):
+        return ALGORITHM_CHAIKIN
+    if value in ("tcb", "kochanek-bartels", "cardinal"):
+        return ALGORITHM_TCB
+    if value in ("pchip", "monotone", "monotone-cubic", "fritsch-carlson"):
+        return ALGORITHM_PCHIP
+    if value in ("natural", "natural-cubic", "natural-cubic-spline"):
+        return ALGORITHM_NATURAL
+    if value in ("bspline", "b-spline", "uniform-bspline", "uniform-b-spline"):
+        return ALGORITHM_BSPLINE
+    if value in ("clothoid", "euler-spiral", "euler"):
+        return ALGORITHM_CLOTHOID
     raise ValueError("Unknown curve algorithm: {!r}".format(algorithm))
+
+
+def _resolve_algorithm(algorithm):
+    """Algorithm argument resolution used by the public sampling entry points."""
+    try:
+        return normalize_algorithm(algorithm)
+    except (TypeError, ValueError):
+        return DEFAULT_ALGORITHM
 
 
 class Node:
@@ -423,6 +474,759 @@ def _sample_span(eval_points, start_point, end_point, samples, max_spacing):
     return _sample_with_max_spacing(evaluate, samples, max_spacing)
 
 
+# ---------------------------------------------------------------------------
+# Additional curve algorithms: Akima, 3-point arc, Chaikin, TCB, PCHIP,
+# natural cubic, uniform cubic B-spline and clothoid
+# ---------------------------------------------------------------------------
+
+def _hermite_points(P0, P1, D0, D1, count):
+    """Cubic Hermite segment P0 -> P1, derivatives D0/D1 with respect to the parameter."""
+    P0 = np.asarray(P0, dtype=float)
+    P1 = np.asarray(P1, dtype=float)
+    D0 = np.asarray(D0, dtype=float)
+    D1 = np.asarray(D1, dtype=float)
+    count = max(2, int(count))
+    t = np.linspace(0.0, 1.0, count).reshape(count, 1)
+    t2 = t * t
+    t3 = t2 * t
+    pts = ((2.0 * t3 - 3.0 * t2 + 1.0) * P0 + (t3 - 2.0 * t2 + t) * D0
+           + (-2.0 * t3 + 3.0 * t2) * P1 + (t3 - t2) * D1)
+    if not np.all(np.isfinite(pts)):
+        return _linear(P0, P1, count)
+    pts[0] = P0
+    pts[-1] = P1
+    return pts
+
+
+def _sample_pair(eval_points, P0, P1, samples, max_spacing):
+    """Sample one node-pair evaluator, forcing the exact node end points."""
+    return _sample_span(eval_points, np.asarray(P0, dtype=float),
+                        np.asarray(P1, dtype=float), samples, max_spacing)
+
+
+def _dist(a, b):
+    return float(np.hypot(b[0] - a[0], b[1] - a[1]))
+
+
+# ---- Akima -----------------------------------------------------------------
+
+def _akima_tangents(P, closed=False):
+    """Tangent vectors (derivative wrt chord length) of the Akima local spline."""
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    slopes = []
+    for i in range(n if closed else n - 1):
+        a = P[i]
+        b = P[(i + 1) % n]
+        h = _dist(a, b)
+        slopes.append((b - a) / h if h > 1e-12 else np.zeros(2))
+    if closed:
+        tangents = []
+        for i in range(n):
+            d_m2 = slopes[(i - 2) % n]
+            d_m1 = slopes[(i - 1) % n]
+            d_0 = slopes[i % n]
+            d_p1 = slopes[(i + 1) % n]
+            w1 = float(np.hypot(*(d_p1 - d_0)))
+            w2 = float(np.hypot(*(d_m1 - d_m2)))
+            if w1 + w2 > 1e-12:
+                tangents.append((w1 * d_m1 + w2 * d_0) / (w1 + w2))
+            else:
+                tangents.append(0.5 * (d_m1 + d_0))
+        return tangents
+    m = len(slopes)
+    if m == 0:
+        return [np.zeros(2) for _ in range(n)]
+    if m >= 2:
+        s_m1 = 2.0 * slopes[0] - slopes[1]
+        s_m2 = 2.0 * s_m1 - slopes[0]
+        s_n1 = 2.0 * slopes[-1] - slopes[-2]
+        s_n2 = 2.0 * s_n1 - slopes[-1]
+    else:
+        s_m1 = slopes[0].copy()
+        s_m2 = s_m1.copy()
+        s_n1 = s_m1.copy()
+        s_n2 = s_m1.copy()
+    ext = [s_m2, s_m1] + slopes + [s_n1, s_n2]
+    tangents = []
+    for i in range(n):
+        d_m2, d_m1, d_0, d_p1 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
+        w1 = float(np.hypot(*(d_p1 - d_0)))
+        w2 = float(np.hypot(*(d_m1 - d_m2)))
+        if w1 + w2 > 1e-12:
+            tangents.append((w1 * d_m1 + w2 * d_0) / (w1 + w2))
+        else:
+            tangents.append(0.5 * (d_m1 + d_0))
+    return tangents
+
+
+def _akima_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    tangents = _akima_tangents(P, closed)
+    pairs = n if closed else n - 1
+    segs = []
+    for i in range(pairs):
+        j = (i + 1) % n
+        A, B = P[i], P[j]
+        h = _dist(A, B)
+        D0 = h * tangents[i]
+        D1 = h * tangents[j]
+
+        def evaluate(count, A=A, B=B, D0=D0, D1=D1, h=h):
+            if h <= 1e-12:
+                return _linear(A, B, count)
+            return _hermite_points(A, B, D0, D1, count)
+
+        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+    return segs
+
+
+# ---- Kochanek-Bartels (TCB) -------------------------------------------------
+
+def _tcb_tangents(P, tension, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    t = float(tension) if tension is not None and np.isfinite(tension) else 0.5
+    factor = (1.0 - t) / 2.0
+    tangents = []
+    for i in range(n):
+        if closed:
+            prev = P[(i - 1) % n]
+            nxt = P[(i + 1) % n]
+        elif i == 0:
+            prev = 2.0 * P[0] - P[1]
+            nxt = P[1]
+        elif i == n - 1:
+            prev = P[n - 2]
+            nxt = 2.0 * P[-1] - P[-2]
+        else:
+            prev = P[i - 1]
+            nxt = P[i + 1]
+        tangents.append(factor * (nxt - prev))
+    return tangents
+
+
+def _tcb_run(P, tension, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    tangents = _tcb_tangents(P, tension, closed)
+    pairs = n if closed else n - 1
+    segs = []
+    for i in range(pairs):
+        j = (i + 1) % n
+        A, B = P[i], P[j]
+        D0, D1 = tangents[i], tangents[j]
+        segs.append(_sample_pair(lambda count, A=A, B=B, D0=D0, D1=D1:
+                                 _hermite_points(A, B, D0, D1, count),
+                                 A, B, samples, max_spacing))
+    return segs
+
+
+# ---- Fritsch-Carlson monotone cubic (PCHIP) --------------------------------
+
+def _pchip_open_tangents(values, h):
+    values = np.asarray(values, dtype=float)
+    n = len(values)
+    m = np.zeros(n, dtype=float)
+    if n < 2:
+        return m
+    delta = np.zeros(n - 1, dtype=float)
+    for i in range(n - 1):
+        if h[i] > 1e-12:
+            delta[i] = (values[i + 1] - values[i]) / h[i]
+    if n == 2:
+        m[:] = delta[0]
+        return m
+    h0, h1 = h[0], h[1]
+    d0, d1 = delta[0], delta[1]
+    if h0 > 1e-12:
+        if h1 > 1e-12:
+            m0 = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
+        else:
+            m0 = d0
+        if d0 == 0.0 or m0 * d0 <= 0.0:
+            m0 = 0.0
+        elif d0 * d1 < 0.0 and abs(m0) > 3.0 * abs(d0):
+            m0 = 3.0 * d0
+        m[0] = m0
+    hl, hp = h[-1], h[-2]
+    dl, dp = delta[-1], delta[-2]
+    if hl > 1e-12:
+        if hp > 1e-12:
+            mn = ((2.0 * hl + hp) * dl - hl * dp) / (hl + hp)
+        else:
+            mn = dl
+        if dl == 0.0 or mn * dl <= 0.0:
+            mn = 0.0
+        elif dl * dp < 0.0 and abs(mn) > 3.0 * abs(dl):
+            mn = 3.0 * dl
+        m[-1] = mn
+    for i in range(1, n - 1):
+        hm, hp_ = h[i - 1], h[i]
+        dm, dp_ = delta[i - 1], delta[i]
+        if (hm <= 1e-12 or hp_ <= 1e-12 or dm == 0.0 or dp_ == 0.0
+                or dm * dp_ <= 0.0):
+            m[i] = 0.0
+        else:
+            w1 = 2.0 * hp_ + hm
+            w2 = hp_ + 2.0 * hm
+            m[i] = (w1 + w2) / (w1 / dm + w2 / dp_)
+    return m
+
+
+def _pchip_closed_tangents(values, h):
+    values = np.asarray(values, dtype=float)
+    n = len(values)
+    delta = np.zeros(n, dtype=float)
+    for i in range(n):
+        if h[i] > 1e-12:
+            delta[i] = (values[(i + 1) % n] - values[i]) / h[i]
+    m = np.zeros(n, dtype=float)
+    for i in range(n):
+        hm, hp = h[(i - 1) % n], h[i]
+        dm, dp = delta[(i - 1) % n], delta[i]
+        if hm <= 1e-12 or hp <= 1e-12 or dm == 0.0 or dp == 0.0 or dm * dp <= 0.0:
+            m[i] = 0.0
+        else:
+            w1 = 2.0 * hp + hm
+            w2 = hp + 2.0 * hm
+            m[i] = (w1 + w2) / (w1 / dm + w2 / dp)
+    return m
+
+
+def _pchip_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    if closed:
+        h = np.array([_dist(P[i], P[(i + 1) % n]) for i in range(n)])
+        tangents = np.column_stack([_pchip_closed_tangents(P[:, 0], h),
+                                    _pchip_closed_tangents(P[:, 1], h)])
+    else:
+        h = np.array([_dist(P[i], P[i + 1]) for i in range(n - 1)])
+        tangents = np.column_stack([_pchip_open_tangents(P[:, 0], h),
+                                    _pchip_open_tangents(P[:, 1], h)])
+    pairs = n if closed else n - 1
+    segs = []
+    for i in range(pairs):
+        j = (i + 1) % n
+        A, B = P[i], P[j]
+        hi = float(h[i])
+        D0 = hi * tangents[i]
+        D1 = hi * tangents[j]
+
+        def evaluate(count, A=A, B=B, D0=D0, D1=D1, hi=hi):
+            if hi <= 1e-12:
+                return _linear(A, B, count)
+            return _hermite_points(A, B, D0, D1, count)
+
+        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+    return segs
+
+
+# ---- Natural cubic spline ---------------------------------------------------
+
+def _natural_second_derivatives(P, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 3:
+        return np.zeros_like(P)
+    A = np.zeros((n, n), dtype=float)
+    rhs = np.zeros((n, 2), dtype=float)
+    if closed:
+        for i in range(n):
+            im = (i - 1) % n
+            ip = (i + 1) % n
+            A[i, im] += 1.0 / 6.0
+            A[i, i] += 2.0 / 3.0
+            A[i, ip] += 1.0 / 6.0
+            rhs[i] = P[im] - 2.0 * P[i] + P[ip]
+    else:
+        A[0, 0] = 1.0
+        A[-1, -1] = 1.0
+        for i in range(1, n - 1):
+            A[i, i - 1] = 1.0 / 6.0
+            A[i, i] = 2.0 / 3.0
+            A[i, i + 1] = 1.0 / 6.0
+            rhs[i] = P[i - 1] - 2.0 * P[i] + P[i + 1]
+    return _solve_control_points(A, rhs)
+
+
+def _natural_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    M = _natural_second_derivatives(P, closed)
+    pairs = n if closed else n - 1
+    segs = []
+    for i in range(pairs):
+        j = (i + 1) % n
+        A, B = P[i], P[j]
+        Mi, Mj = M[i], M[j]
+
+        def evaluate(count, A=A, B=B, Mi=Mi, Mj=Mj):
+            count = max(2, int(count))
+            u = np.linspace(0.0, 1.0, count).reshape(count, 1)
+            ui = 1.0 - u
+            pts = (Mi * (ui ** 3) / 6.0 + Mj * (u ** 3) / 6.0
+                   + (A - Mi / 6.0) * ui + (B - Mj / 6.0) * u)
+            if not np.all(np.isfinite(pts)):
+                return _linear(A, B, count)
+            pts[0] = A
+            pts[-1] = B
+            return pts
+
+        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+    return segs
+
+
+# ---- Chaikin corner cutting -------------------------------------------------
+
+def _chaikin_dense(P, closed, iterations=5):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    pts = P.copy()
+    params = np.arange(n, dtype=float)
+    for _ in range(iterations):
+        m = len(pts)
+        new_pts = []
+        new_params = []
+        if closed:
+            for j in range(m):
+                a = pts[j]
+                ta = params[j]
+                b = pts[(j + 1) % m]
+                tb = params[j + 1] if j + 1 < m else params[0] + n
+                dt = tb - ta
+                new_pts.append(0.75 * a + 0.25 * b)
+                new_params.append(ta + 0.25 * dt)
+                new_pts.append(0.25 * a + 0.75 * b)
+                new_params.append(ta + 0.75 * dt)
+        else:
+            new_pts.append(pts[0])
+            new_params.append(params[0])
+            for j in range(m - 1):
+                a = pts[j]
+                b = pts[j + 1]
+                dt = params[j + 1] - params[j]
+                new_pts.append(0.75 * a + 0.25 * b)
+                new_params.append(params[j] + 0.25 * dt)
+                new_pts.append(0.25 * a + 0.75 * b)
+                new_params.append(params[j] + 0.75 * dt)
+            new_pts.append(pts[-1])
+            new_params.append(params[-1])
+        pts = np.asarray(new_pts, dtype=float)
+        params = np.asarray(new_params, dtype=float)
+    if closed:
+        params = np.mod(params, float(n))
+        order = np.argsort(params)
+        pts = pts[order]
+        params = params[order]
+    return pts, params
+
+
+def _chaikin_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    dense, params = _chaikin_dense(P, closed, 5)
+    if closed:
+        ext_t = np.concatenate(([params[-1] - n], params, [params[0] + n]))
+        ext_p = np.vstack((dense[-1], dense, dense[0]))
+
+        def eval_t(ts):
+            x = np.interp(ts, ext_t, ext_p[:, 0])
+            y = np.interp(ts, ext_t, ext_p[:, 1])
+            return np.column_stack((x, y))
+
+        def boundary(t):
+            return eval_t(np.array([t]))[0]
+
+        segs = []
+        for i in range(n):
+            t0, t1 = float(i), float(i + 1)
+            s0, s1 = boundary(t0), boundary(t1)
+
+            def evaluate(count, t0=t0, t1=t1, eval_t=eval_t):
+                count = max(2, int(count))
+                return eval_t(np.linspace(t0, t1, count))
+
+            segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+        segs[-1][-1] = segs[0][0]
+        return segs
+
+    def eval_t(ts):
+        x = np.interp(ts, params, dense[:, 0])
+        y = np.interp(ts, params, dense[:, 1])
+        return np.column_stack((x, y))
+
+    segs = []
+    for i in range(n - 1):
+        t0, t1 = float(i), float(i + 1)
+        s0, s1 = eval_t(np.array([t0]))[0], eval_t(np.array([t1]))[0]
+
+        def evaluate(count, t0=t0, t1=t1, eval_t=eval_t):
+            count = max(2, int(count))
+            return eval_t(np.linspace(t0, t1, count))
+
+        segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+    segs[0][0] = P[0]
+    segs[-1][-1] = P[-1]
+    return segs
+
+
+# ---- Uniform cubic B-spline (duplicated end control points) -----------------
+
+def _bspline_basis(t):
+    t = np.asarray(t, dtype=float)
+    t2 = t * t
+    t3 = t2 * t
+    return ((-t3 + 3.0 * t2 - 3.0 * t + 1.0) / 6.0,
+            (3.0 * t3 - 6.0 * t2 + 4.0) / 6.0,
+            (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) / 6.0,
+            t3 / 6.0)
+
+
+def _bspline_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    if closed:
+        def eval_us(us):
+            us = np.asarray(us, dtype=float)
+            base = np.floor(us).astype(int)
+            t = us - base
+            idx = base % n
+            b0, b1, b2, b3 = _bspline_basis(t)
+            pts = (b0[:, None] * P[idx] + b1[:, None] * P[(idx + 1) % n]
+                   + b2[:, None] * P[(idx + 2) % n] + b3[:, None] * P[(idx + 3) % n])
+            return pts
+
+        segs = []
+        for i in range(n):
+            u0, u1 = float(i), float(i + 1)
+            s0, s1 = eval_us(np.array([u0]))[0], eval_us(np.array([u1]))[0]
+
+            def evaluate(count, u0=u0, u1=u1, eval_us=eval_us):
+                count = max(2, int(count))
+                return eval_us(np.linspace(u0, u1, count))
+
+            segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+        segs[-1][-1] = segs[0][0]
+        return segs
+
+    C = np.vstack((P[0], P[0], P, P[-1], P[-1]))
+    blocks = len(C) - 3
+
+    def eval_us(us):
+        us = np.asarray(us, dtype=float)
+        raw_k = np.floor(us).astype(int)
+        k = np.clip(raw_k, 0, blocks - 1)
+        t = us - k
+        b0, b1, b2, b3 = _bspline_basis(t)
+        pts = (b0[:, None] * C[k] + b1[:, None] * C[k + 1]
+               + b2[:, None] * C[k + 2] + b3[:, None] * C[k + 3])
+        return pts
+
+    segs = []
+    total = float(blocks)
+    for i in range(n - 1):
+        u0 = total * float(i) / float(n - 1)
+        u1 = total * float(i + 1) / float(n - 1)
+        s0, s1 = eval_us(np.array([u0]))[0], eval_us(np.array([u1]))[0]
+
+        def evaluate(count, u0=u0, u1=u1, eval_us=eval_us):
+            count = max(2, int(count))
+            return eval_us(np.linspace(u0, u1, count))
+
+        segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+    segs[0][0] = P[0]
+    segs[-1][-1] = P[-1]
+    return segs
+
+
+# ---- 3-point circular arcs (QGIS Digitize with Curve rhythm) -----------------
+
+def _linear_samples(P0, P1, samples, max_spacing):
+    P0 = np.asarray(P0, dtype=float)
+    P1 = np.asarray(P1, dtype=float)
+    return _sample_pair(lambda count: _linear(P0, P1, count), P0, P1,
+                        samples, max_spacing)
+
+
+def _arc3_two_segments(A, B, C, samples, max_spacing):
+    """Circular arc A -> B -> C (through B), split at B; straight if collinear."""
+    A = np.asarray(A, dtype=float)
+    B = np.asarray(B, dtype=float)
+    C = np.asarray(C, dtype=float)
+    ab = _dist(A, B)
+    bc = _dist(B, C)
+    ac = _dist(A, C)
+    scale = max(ab, bc, ac, 1.0)
+    cross = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])
+    if ab <= 1e-12 or bc <= 1e-12 or abs(cross) <= 1e-9 * scale * scale:
+        return (_linear_samples(A, B, samples, max_spacing),
+                _linear_samples(B, C, samples, max_spacing))
+
+    d = 2.0 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]))
+    if abs(d) <= 1e-12:
+        return (_linear_samples(A, B, samples, max_spacing),
+                _linear_samples(B, C, samples, max_spacing))
+    a2 = A[0] * A[0] + A[1] * A[1]
+    b2 = B[0] * B[0] + B[1] * B[1]
+    c2 = C[0] * C[0] + C[1] * C[1]
+    ux = (a2 * (B[1] - C[1]) + b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / d
+    uy = (a2 * (C[0] - B[0]) + b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / d
+    center = np.array([ux, uy])
+    radius = float(np.hypot(A[0] - ux, A[1] - uy))
+    if not np.isfinite(radius) or radius <= 1e-12:
+        return (_linear_samples(A, B, samples, max_spacing),
+                _linear_samples(B, C, samples, max_spacing))
+    ta = math.atan2(A[1] - uy, A[0] - ux)
+    tb = math.atan2(B[1] - uy, B[0] - ux)
+    tc = math.atan2(C[1] - uy, C[0] - ux)
+    two_pi = 2.0 * math.pi
+    dab = (tb - ta) % two_pi
+    dbc = (tc - tb) % two_pi
+    if dab + dbc < two_pi:
+        direction = 1.0
+        sweep_ab, sweep_bc = dab, dbc
+    else:
+        direction = -1.0
+        sweep_ab, sweep_bc = two_pi - dab, two_pi - dbc
+
+    def half_eval(theta_start, sweep, count):
+        count = max(2, int(count))
+        u = np.linspace(0.0, 1.0, count)
+        angles = theta_start + direction * sweep * u
+        return center + radius * np.column_stack((np.cos(angles), np.sin(angles)))
+
+    def eval_ab(count):
+        return half_eval(ta, sweep_ab, count)
+
+    def eval_bc(count):
+        return half_eval(tb, sweep_bc, count)
+
+    seg_ab = _sample_pair(eval_ab, A, B, samples, max_spacing)
+    seg_bc = _sample_pair(eval_bc, B, C, samples, max_spacing)
+    return seg_ab, seg_bc
+
+
+def _arc3_run_nodes(points, samples, max_spacing=None):
+    P = np.asarray(points, dtype=float)
+    n = len(P)
+    segs = []
+    i = 0
+    while i + 2 < n:
+        s1, s2 = _arc3_two_segments(P[i], P[i + 1], P[i + 2], samples, max_spacing)
+        segs.append(s1)
+        segs.append(s2)
+        i += 2
+    if i + 1 < n:
+        segs.append(_linear_samples(P[i], P[i + 1], samples, max_spacing))
+    return segs
+
+
+# ---- Clothoid (Euler spiral, linear curvature, numerical integration) ------
+
+_CLOTHOID_U = (np.arange(16) + 0.5) / 16.0
+
+
+def _clothoid_integral_pair(theta0, delta, b):
+    u = _CLOTHOID_U
+    e = np.exp(1j * (theta0 + delta * u + b * (u * u - u)))
+    return np.mean(e), np.mean(1j * (u * u - u) * e)
+
+
+def _clothoid_integral(theta0, delta, b):
+    u = _CLOTHOID_U
+    return np.mean(np.exp(1j * (theta0 + delta * u + b * (u * u - u))))
+
+
+def _clothoid_solve_b(theta0, theta1, chord):
+    """Find the quadratic tangent-angle term b so the spiral chord follows `chord`."""
+    v = np.asarray(chord, dtype=float)
+    if float(np.hypot(v[0], v[1])) <= 1e-12:
+        return None
+    delta = math.atan2(math.sin(theta1 - theta0), math.cos(theta1 - theta0))
+    phi = math.atan2(v[1], v[0])
+    b = 0.0
+    for _ in range(20):
+        I, J = _clothoid_integral_pair(theta0, delta, b)
+        if abs(I) <= 1e-14:
+            break
+        err = math.atan2(I.imag, I.real) - phi
+        err = math.atan2(math.sin(err), math.cos(err))
+        if abs(err) < 1e-10:
+            break
+        deriv = (J / I).imag
+        if abs(deriv) < 1e-12:
+            break
+        step = err / deriv
+        if abs(step) > 20.0:
+            step = 20.0 * math.copysign(1.0, step)
+        b -= step
+        if abs(b) > 1e4:
+            break
+    I, _ = _clothoid_integral_pair(theta0, delta, b)
+    if abs(I) > 1e-14:
+        err = math.atan2(I.imag, I.real) - phi
+        err = math.atan2(math.sin(err), math.cos(err))
+        if abs(err) < 1e-6 and (I.real * v[0] + I.imag * v[1]) > 0:
+            return b
+    # Robust fallback: bracket the root closest to zero on a coarse grid
+    u = _CLOTHOID_U
+    bs = np.linspace(-60.0, 60.0, 241)
+    theta = theta0 + delta * u[None, :] + bs[:, None] * (u[None, :] ** 2 - u[None, :])
+    I_all = np.mean(np.exp(1j * theta), axis=1)
+    vals = I_all.real * v[1] - I_all.imag * v[0]
+    best = None
+    for k in range(len(bs) - 1):
+        if vals[k] == 0.0 or vals[k] * vals[k + 1] < 0.0:
+            lo, hi = bs[k], bs[k + 1]
+            flo = vals[k]
+            for _ in range(45):
+                mid = 0.5 * (lo + hi)
+                Im = _clothoid_integral(theta0, delta, mid)
+                fm = Im.real * v[1] - Im.imag * v[0]
+                if fm * flo <= 0.0:
+                    hi = mid
+                else:
+                    lo = mid
+                    flo = fm
+            b2 = 0.5 * (lo + hi)
+            Ic = _clothoid_integral(theta0, delta, b2)
+            if Ic.real * v[0] + Ic.imag * v[1] > 0.0:
+                if best is None or abs(b2) < abs(best):
+                    best = b2
+    return best
+
+
+def _clothoid_tangent_angles(P, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    angles = []
+    for i in range(n):
+        if closed:
+            v = P[(i + 1) % n] - P[(i - 1) % n]
+        elif i == 0:
+            v = P[1] - P[0]
+        elif i == n - 1:
+            v = P[-1] - P[-2]
+        else:
+            v = P[i + 1] - P[i - 1]
+        if float(np.hypot(v[0], v[1])) <= 1e-12:
+            if i > 0:
+                v = P[i] - P[i - 1]
+            elif n > 1:
+                v = P[1] - P[0]
+            if float(np.hypot(v[0], v[1])) <= 1e-12:
+                v = np.array([1.0, 0.0])
+        angles.append(math.atan2(v[1], v[0]))
+    return angles
+
+
+def _clothoid_path(A, B, theta0, theta1):
+    v = B - A
+    D = float(np.hypot(v[0], v[1]))
+    delta = math.atan2(math.sin(theta1 - theta0), math.cos(theta1 - theta0))
+    b = _clothoid_solve_b(theta0, theta1, v)
+    if b is None:
+        return None
+    u = np.linspace(0.0, 1.0, 257)
+    theta = theta0 + delta * u + b * (u * u - u)
+    e = np.exp(1j * theta)
+    du = u[1] - u[0]
+    cum = np.empty_like(e)
+    cum[0] = 0.0j
+    cum[1:] = np.cumsum((e[1:] + e[:-1]) * 0.5 * du)
+    total = cum[-1]
+    if abs(total) <= 1e-14:
+        return None
+    length = D / abs(total)
+    pts = np.empty((len(u), 2), dtype=float)
+    pts[:, 0] = A[0] + length * cum.real
+    pts[:, 1] = A[1] + length * cum.imag
+    pts[0] = A
+    pts[-1] = B
+    if not np.all(np.isfinite(pts)):
+        return None
+    return pts, u
+
+
+def _clothoid_run(P, tension, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    angles = _clothoid_tangent_angles(P, closed)
+    pairs = n if closed else n - 1
+    segs = []
+    for i in range(pairs):
+        j = (i + 1) % n
+        A, B = P[i], P[j]
+        chord = B - A
+        D = float(np.hypot(chord[0], chord[1]))
+        if D <= 1e-12:
+            def evaluate_dup(count, A=A, B=B):
+                return _linear(A, B, count)
+
+            segs.append(_sample_pair(evaluate_dup, A, B, samples, max_spacing))
+            continue
+        path = _clothoid_path(A, B, angles[i], angles[j])
+        if path is None:
+            T0 = np.array([math.cos(angles[i]), math.sin(angles[i])]) * D
+            T1 = np.array([math.cos(angles[j]), math.sin(angles[j])]) * D
+
+            def evaluate_fallback(count, A=A, B=B, T0=T0, T1=T1):
+                return _hermite_points(A, B, T0, T1, count)
+
+            evaluate = evaluate_fallback
+        else:
+            dense, u = path
+
+            def evaluate(count, dense=dense, u=u):
+                count = max(2, int(count))
+                us = np.linspace(0.0, 1.0, count)
+                x = np.interp(us, u, dense[:, 0])
+                y = np.interp(us, u, dense[:, 1])
+                return np.column_stack((x, y))
+
+        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+    return segs
+
+
+def _interpolate_new_algorithm(P, tension, samples, max_spacing, closed, algorithm):
+    """Dispatch for the added interpolation/approximation algorithms."""
+    if algorithm == ALGORITHM_AKIMA:
+        return _akima_run(P, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_ARC3:
+        points = np.vstack((P, P[:1])) if closed else P
+        return _arc3_run_nodes(points, samples, max_spacing)
+    if algorithm == ALGORITHM_CHAIKIN:
+        return _chaikin_run(P, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_TCB:
+        return _tcb_run(P, tension, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_PCHIP:
+        return _pchip_run(P, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_NATURAL:
+        return _natural_run(P, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_BSPLINE:
+        return _bspline_run(P, samples, max_spacing, closed=closed)
+    if algorithm == ALGORITHM_CLOTHOID:
+        return _clothoid_run(P, tension, samples, max_spacing, closed=closed)
+    return []
+
+
 def _qgis_nurbs_setup(ctrl, degree_hint=3):
     """QGIS Digitize-With-NURBS knot vector: uniform clamped, degree = min(hint, n-1), weights 1."""
     n = len(ctrl)
@@ -501,9 +1305,10 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
     Returns one array of points per segment: `samples` points, or regularly spaced points
     at most `max_spacing` apart when it is given.
 
-    `algorithm` is one of ALGORITHMS ('catmull-rom' default, 'bezier', 'nurbs').
+    `algorithm` is one of ALGORITHMS ('catmull-rom' default, 'bezier', 'nurbs', ...).
+    An unknown algorithm value falls back to 'catmull-rom'.
     """
-    algorithm = normalize_algorithm(algorithm)
+    algorithm = _resolve_algorithm(algorithm)
     P = np.asarray(points, dtype=float)
     n = len(P)
     if n < 2:
@@ -516,6 +1321,8 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         if algorithm == ALGORITHM_BEZIER:
             return [_bezier_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n],
                                     tension, samples, max_spacing) for i in range(n)]
+        if algorithm not in (ALGORITHM_CATMULL_ROM,):
+            return _interpolate_new_algorithm(P, tension, samples, max_spacing, True, algorithm)
         return [_curve_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n], tension, samples, max_spacing)
                 for i in range(n)]
     if n == 2:
@@ -523,10 +1330,13 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         return [np.array([P[0], P[1]])]
     if algorithm == ALGORITHM_NURBS:
         return _interpolate_nurbs_qgis(P, samples, max_spacing, closed=False)
-    ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
     if algorithm == ALGORITHM_BEZIER:
+        ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
         return [_bezier_segment(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], tension, samples, max_spacing)
                 for i in range(n - 1)]
+    if algorithm not in (ALGORITHM_CATMULL_ROM,):
+        return _interpolate_new_algorithm(P, tension, samples, max_spacing, False, algorithm)
+    ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
     return [_curve_segment(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], tension, samples, max_spacing)
             for i in range(n - 1)]
 
@@ -591,10 +1401,10 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
     List of segments (arrays of (x, y)), one per pair of consecutive nodes
     (plus the closing one when `closed`).
 
-    `algorithm` is one of ALGORITHMS ('catmull-rom' default, 'bezier', 'nurbs').
+    `algorithm` is one of ALGORITHMS ('catmull-rom' default, 'bezier', 'nurbs', ...).
     The original signature (nodes, tension, samples, closed, max_spacing) is preserved.
     """
-    algorithm = normalize_algorithm(algorithm)
+    algorithm = _resolve_algorithm(algorithm)
     n = len(nodes)
     if n < 2:
         return []

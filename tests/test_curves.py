@@ -40,7 +40,9 @@ class TestCommonContract(unittest.TestCase):
     PTS = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0)]
 
     def test_algorithms_listed(self):
-        self.assertEqual(spline.ALGORITHMS, ("catmull-rom", "bezier", "nurbs"))
+        self.assertEqual(spline.ALGORITHMS, (
+            "catmull-rom", "bezier", "nurbs",
+            "akima", "arc3", "chaikin", "tcb", "pchip", "natural", "bspline", "clothoid"))
         self.assertEqual(spline.DEFAULT_ALGORITHM, "catmull-rom")
 
     def test_normalize_algorithm(self):
@@ -48,8 +50,21 @@ class TestCommonContract(unittest.TestCase):
         self.assertEqual(spline.normalize_algorithm("catmull_rom"), "catmull-rom")
         self.assertEqual(spline.normalize_algorithm("Bézier"), "bezier")
         self.assertEqual(spline.normalize_algorithm("NURBS"), "nurbs")
+        self.assertEqual(spline.normalize_algorithm("Akima"), "akima")
+        self.assertEqual(spline.normalize_algorithm("3-point-arc"), "arc3")
+        self.assertEqual(spline.normalize_algorithm("Chaikin"), "chaikin")
+        self.assertEqual(spline.normalize_algorithm("Kochanek-Bartels"), "tcb")
+        self.assertEqual(spline.normalize_algorithm("Monotone"), "pchip")
+        self.assertEqual(spline.normalize_algorithm("natural_cubic"), "natural")
+        self.assertEqual(spline.normalize_algorithm("B-spline"), "bspline")
+        self.assertEqual(spline.normalize_algorithm("Euler-spiral"), "clothoid")
         with self.assertRaises(ValueError):
             spline.normalize_algorithm("nope")
+        # Unknown values fall back to Catmull-Rom in the public entry points.
+        fallback = spline.interpolate_run(self.PTS, 0.5, 12, algorithm="nope")
+        catmull = spline.interpolate_run(self.PTS, 0.5, 12, algorithm="catmull-rom")
+        for sa, sb in zip(fallback, catmull):
+            np.testing.assert_allclose(sa, sb)
 
     def test_default_matches_catmull_rom(self):
         for closed in (False, True):
@@ -74,7 +89,7 @@ class TestCommonContract(unittest.TestCase):
             joined = spline.join(segs)
             self.assertEqual(joined[0], self.PTS[0], alg)
             self.assertEqual(joined[-1], self.PTS[-1], alg)
-            if alg != "nurbs":
+            if alg not in ("nurbs", "chaikin", "bspline"):
                 for p in self.PTS:
                     dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
                     self.assertLess(dist, 1e-6, (alg, p, dist))
@@ -113,8 +128,9 @@ class TestCommonContract(unittest.TestCase):
             segs = spline.segments(nodes, 0.5, 12, closed=True, algorithm=alg)
             self.assertEqual(len(segs), 4, alg)
             joined = spline.join(segs)
-            self.assertGreater(polyline_area(joined), 40.0 if alg == "nurbs" else 80.0, alg)
-            if alg != "nurbs":
+            self.assertGreater(polyline_area(joined),
+                               40.0 if alg in ("nurbs", "chaikin", "bspline") else 80.0, alg)
+            if alg not in ("nurbs", "chaikin", "bspline"):
                 for p in ring:
                     dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
                     self.assertLess(dist, 1e-6, (alg, p, dist))
@@ -299,6 +315,82 @@ class TestBezierThreePointArc(unittest.TestCase):
         joined = spline.join(segs)
         self.assertTrue(np.allclose(joined[0], joined[-1]))
         self.assertGreater(polyline_area(joined), 20.0)
+
+
+class TestAddedAlgorithms(unittest.TestCase):
+    """The eight added algorithms: finite, segment count, ends, rings, contrast."""
+
+    OPEN = [(0.0, 0.0), (10.0, 8.0), (20.0, -2.0), (30.0, 10.0), (40.0, 0.0)]
+    RING = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (-5.0, 5.0)]
+    APPROX = ("chaikin", "bspline")
+
+    def check_algorithm(self, alg):
+        nodes = [spline.Node(x, y) for x, y in self.OPEN]
+        segs = spline.segments(nodes, 0.5, 12, algorithm=alg)
+        self.assertEqual(len(segs), len(self.OPEN) - 1, alg)
+        for seg in segs:
+            self.assertGreaterEqual(len(seg), 2, alg)
+            self.assertTrue(np.all(np.isfinite(seg)), alg)
+        joined = np.asarray(spline.join(segs))
+        np.testing.assert_allclose(joined[0], self.OPEN[0], atol=1e-9)
+        np.testing.assert_allclose(joined[-1], self.OPEN[-1], atol=1e-9)
+        if alg not in self.APPROX:
+            for p in self.OPEN:
+                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                self.assertLess(dist, 1e-6, (alg, p, dist))
+
+        ring_nodes = [spline.Node(x, y) for x, y in self.RING]
+        rsegs = spline.segments(ring_nodes, 0.5, 12, closed=True, algorithm=alg)
+        self.assertEqual(len(rsegs), len(self.RING), alg)
+        for seg in rsegs:
+            self.assertTrue(np.all(np.isfinite(seg)), alg)
+        rjoined = np.asarray(spline.join(rsegs))
+        np.testing.assert_allclose(rjoined[0], rjoined[-1], atol=1e-9)
+        self.assertGreater(polyline_area(rjoined), 1.0, alg)
+        if alg not in self.APPROX:
+            for p in self.RING:
+                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in rjoined)
+                self.assertLess(dist, 1e-6, (alg, p, dist))
+
+        cr_segs = spline.segments([spline.Node(x, y) for x, y in self.OPEN],
+                                  0.5, 12, algorithm="catmull-rom")
+        cr_joined = np.asarray(spline.join(cr_segs))
+        if len(joined) == len(cr_joined):
+            diff = float(np.max(np.hypot(*(joined - cr_joined).T)))
+        else:
+            diff = max(min(math.hypot(a[0] - b[0], a[1] - b[1]) for b in cr_joined)
+                       for a in joined)
+        self.assertGreater(diff, 0.1, alg)
+
+    def test_akima(self):
+        self.check_algorithm("akima")
+
+    def test_arc3(self):
+        self.check_algorithm("arc3")
+        # Collinear clicks fall back to straight segments.
+        col = [spline.Node(0, 0), spline.Node(5, 5), spline.Node(10, 10)]
+        segs = spline.segments(col, 0.5, 10, algorithm="arc3")
+        self.assertEqual(len(segs), 2)
+        for seg in segs:
+            self.assertTrue(np.allclose(seg[:, 1], seg[:, 0]))
+
+    def test_chaikin(self):
+        self.check_algorithm("chaikin")
+
+    def test_tcb(self):
+        self.check_algorithm("tcb")
+
+    def test_pchip(self):
+        self.check_algorithm("pchip")
+
+    def test_natural(self):
+        self.check_algorithm("natural")
+
+    def test_bspline(self):
+        self.check_algorithm("bspline")
+
+    def test_clothoid(self):
+        self.check_algorithm("clothoid")
 
 
 if __name__ == "__main__":

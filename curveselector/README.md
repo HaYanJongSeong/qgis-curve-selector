@@ -5,12 +5,20 @@ algorithm. QGIS plugin to digitize lines and polygons mixing **smooth curves and
 straight lines with a single tool**.
 
 Curves pass through every clicked point; hold <kbd>Ctrl</kbd> while clicking to
-place a cusp node (sharp corner). Three curve algorithms are available in the
-settings dialog (*Settings...*, shortcut `P`):
+place a cusp node (sharp corner). Eleven curve algorithms are available in the
+toolbar selector and in the settings dialog (*Settings...*, shortcut `P`):
 
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
 - **Bézier**: click-only 3-point arc style: 3 consecutive clicks are start / a point the curve passes through / end (quadratic Bézier through them); after the first arc each new arc reuses the end point and needs 2 more clicks — same click rhythm as QGIS "Digitize with Curve", drawn as Bézier. An incomplete tail is joined straight.
 - **NURBS**: QGIS-style NURBS: clicked points are control points, degree 3, clamped uniform knot vector, de Boor sampling (closed rings append the first control point)
+- **Akima**: local Akima cubic spline (weighted 5-slope tangents), passes through the points
+- **3-point arc**: QGIS "Digitize with Curve" style circular arc through 3 consecutive points (start / through / end), straight if collinear; 2 clicks per arc after the first arc
+- **Chaikin**: Chaikin corner-cutting subdivision (quadratic B-spline limit, approximating), end points fixed
+- **TCB**: Kochanek-Bartels (cardinal extension), plugin tension value, bias = continuity = 0, passes through the points
+- **Monotone**: Fritsch-Carlson monotone cubic (PCHIP, zero tangent at extrema), passes through the points
+- **Natural cubic**: natural cubic spline (C2, zero end second derivatives), passes through the points
+- **B-spline**: uniform cubic B-spline (approximating), end points clamped by duplicated control points
+- **Clothoid**: Euler spiral (curvature proportional to arc length), linear curvature interpolation with numerical integration
 
 ## Features
 

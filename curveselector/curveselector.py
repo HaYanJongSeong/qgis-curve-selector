@@ -267,7 +267,7 @@ class CurveSelector:
         dlg.tighnessChange.connect(self.updateCurve)
         dlg.spacingChange.connect(self.updateCurve)
         dlg.vertexSpacingChange.connect(self.updateCurve)
-        dlg.algorithmChange.connect(self.updateCurve)
+        dlg.algorithmChange.connect(self.syncAlgorithmCombo)
         dlg.finished.connect(self.restoreLastTool)
 
         # The same in case of plugin reload
@@ -445,6 +445,16 @@ class CurveSelector:
         saveAlgorithm(self.algorithm())
         self.updateCurve()
 
+    def syncAlgorithmCombo(self, value):
+        """Settings dialog changed the algorithm: mirror it in the toolbar selector."""
+        combo = getattr(self, "algorithmCombo", None)
+        if combo is not None:
+            index = combo.findData(str(value))
+            if index >= 0 and index != combo.currentIndex():
+                combo.setCurrentIndex(index)
+        saveAlgorithm(str(value))
+        self.updateCurve()
+
     def restoreLastTool(self, *args):
         self.updateState()
         if self.mapTool is self.customMapTool:
@@ -582,7 +592,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         return float(QgsSettings().value("curveselector/curveTension", 0.5, type=float))
 
     def algorithm(self):
-        """Selected curve algorithm ('catmull-rom', 'bezier' or 'nurbs')."""
+        """Selected curve algorithm key (from settings.ALGORITHMS)."""
         combo = getattr(self, "algorithmCombo", None)
         if combo is not None:
             data = combo.currentData()

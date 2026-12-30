@@ -25,7 +25,8 @@ from qgis.PyQt.QtSvg import QSvgRenderer
 from qgis.core import Qgis, QgsUnitTypes
 from qgis.gui import QgsGui, QgsColorDialog, QgsCollapsibleGroupBox, QgsColorButton, QgsDoubleSpinBox
 
-from .settings import SETTINGS, loadValues, saveSettings, widgetValue, setWidgetValue
+from .settings import (ALGORITHMS, SETTINGS, loadAlgorithm, loadValues, saveAlgorithm,
+                       saveSettings, widgetValue, setWidgetValue)
 from . import shortcut_utils as sc
 from .doc import doc_url
 
@@ -72,6 +73,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setupUi(self)
         self.setModal(True)
         self.addPointsAlongCurveWidgets()
+        self.addCurveAlgorithmWidget()
         self.sequencesEdit = self.shortcuts_page.findChildren(QKeySequenceEdit)
         self.stackedWidget.currentChanged.connect(self.fitToPage)
         self.groupBoxes = self.findChildren(QgsCollapsibleGroupBox)
@@ -315,14 +317,13 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         combo = QComboBox(self.InterpolationGroupBox)
         combo.setObjectName("CurveAlgorithmCombo")
         combo.setFont(self.TightnessSpinBox.font())
-        combo.addItem("Catmull-Rom", "catmull-rom")
-        combo.addItem("Bézier", "bezier")
-        combo.addItem("NURBS", "nurbs")
+        for value, label in ALGORITHMS:
+            combo.addItem(label, value)
+        index = combo.findData(loadAlgorithm())
+        if index >= 0:
+            combo.setCurrentIndex(index)
         combo.setToolTip(self.tr(
-            "Curve algorithm used between two clicked points:\n"
-            "Catmull-Rom: centripetal Catmull-Rom spline (original engine);\n"
-            "Bézier: cubic Bézier chain through the nodes (Catmull-Rom tangents);\n"
-            "NURBS: interpolating B-spline with unit weights (de Boor sampling)."))
+            "Curve algorithm used between two clicked points"))
         combo.currentIndexChanged.connect(self.onAlgorithmChanged)
         row.addWidget(icon)
         row.addWidget(label)
@@ -332,8 +333,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.InterpolationGroupBox.layout().insertLayout(0, row)
 
     def onAlgorithmChanged(self, *args):
-        data = self.CurveAlgorithmCombo.currentData()
-        self.algorithmChange.emit(data or "catmull-rom")
+        data = self.CurveAlgorithmCombo.currentData() or "catmull-rom"
+        saveAlgorithm(data)
+        self.algorithmChange.emit(data)
 
     def addPointsAlongCurveWidgets(self):
         """Rows added to the .ui: regular vertex density, points spacing and the points shortcut."""
@@ -542,6 +544,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setShortcuts()
         self.fitToPage()
         self.setFocus()
+        if hasattr(self, "CurveAlgorithmCombo"):
+            index = self.CurveAlgorithmCombo.findData(loadAlgorithm())
+            if index >= 0 and index != self.CurveAlgorithmCombo.currentIndex():
+                blocker = QSignalBlocker(self.CurveAlgorithmCombo)
+                self.CurveAlgorithmCombo.setCurrentIndex(index)
+                del blocker
         self.snapshot()
         super(CurveSelectorSettingsDialog, self).showEvent(event)
 
@@ -551,6 +559,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for _, widgetName, _, _ in SETTINGS:
             widget = getattr(self, widgetName)
             self.initial_values[widgetName] = widgetValue(widget)
+        if hasattr(self, "CurveAlgorithmCombo"):
+            self.initial_values["CurveAlgorithmCombo"] = self.CurveAlgorithmCombo.currentData()
         for child in self.sequencesEdit:
             self.initial_values[child.accessibleName()] = self.lineEditOf(child).text()
 
@@ -563,6 +573,10 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
             if widgetName not in self.initial_values:
                 continue
             setWidgetValue(widget, self.initial_values[widgetName])
+        if "CurveAlgorithmCombo" in self.initial_values and hasattr(self, "CurveAlgorithmCombo"):
+            index = self.CurveAlgorithmCombo.findData(self.initial_values["CurveAlgorithmCombo"])
+            if index >= 0 and index != self.CurveAlgorithmCombo.currentIndex():
+                self.CurveAlgorithmCombo.setCurrentIndex(index)
         for child in self.sequencesEdit:
             name = child.accessibleName()
             if name in self.initial_values and self.lineEditOf(child).text() != self.initial_values[name]:
@@ -571,6 +585,10 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def saveSettings(self):
         for _, widgetName, _, _ in SETTINGS:
             saveSettings(getattr(self, widgetName))
+        if hasattr(self, "CurveAlgorithmCombo"):
+            data = self.CurveAlgorithmCombo.currentData()
+            if data:
+                saveAlgorithm(data)
         self.snapshot()
 
     def restoreSettings(self):
@@ -578,6 +596,10 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for _, widgetName, _, default in SETTINGS:
             widget = getattr(self, widgetName)
             setWidgetValue(widget, default)
+        if hasattr(self, "CurveAlgorithmCombo"):
+            index = self.CurveAlgorithmCombo.findData("catmull-rom")
+            if index >= 0:
+                self.CurveAlgorithmCombo.setCurrentIndex(index)
         for child in self.sequencesEdit:
             action = self.actionFor(child.accessibleName())
             if action is not None:
