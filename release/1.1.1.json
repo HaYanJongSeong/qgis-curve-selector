@@ -1,0 +1,698 @@
+{
+ "id": "curveselector",
+ "version": "1.1.1",
+ "release": "v1.1.1",
+ "commit": "3059f1dfaf403eab272f16ab2c1bd238a538ed22",
+ "asset": {
+  "name": "CurveSelector-1.1.1.zip",
+  "bytes": 1308841,
+  "sha256": "deda108c63b92731116eef32a2a02227c48dcd8f0f8ee71dd775788c1614ca72"
+ },
+ "entries": [
+  {
+   "path": "curveselector/CREDITS.md",
+   "bytes": 3407,
+   "sha256": "b9daa3359e5c41be89f5ae9dbb3aa3cf666fb7fcf37115ab75811955488cf183"
+  },
+  {
+   "path": "curveselector/LICENSE",
+   "bytes": 18092,
+   "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+  },
+  {
+   "path": "curveselector/README.md",
+   "bytes": 3974,
+   "sha256": "8b2d6a3736151558ecd5c0805ff7910d316aa2539c6f480cd4dff5ef6680cfdd"
+  },
+  {
+   "path": "curveselector/__init__.py",
+   "bytes": 990,
+   "sha256": "c630a959522c9856333a7b15b6e2d0e6e1fc66cf2c492a7a211e3d7202313b05"
+  },
+  {
+   "path": "curveselector/animations/akima.gif",
+   "bytes": 101308,
+   "sha256": "ab46c9d8d5d9419744ea76106ad16b354970d63bc910d9bb23af357d12d14d6d"
+  },
+  {
+   "path": "curveselector/animations/arc3.gif",
+   "bytes": 73385,
+   "sha256": "9d87c531ae13d6aa28ae6bf4bbc6b10cadc8e8bb57e6f45d9853ad0bd4a77aab"
+  },
+  {
+   "path": "curveselector/animations/bezier.gif",
+   "bytes": 75008,
+   "sha256": "a550ab1eb12bd047fca343d3ddb5314f833a32aaa0d2ea789ccca402e8b63d1b"
+  },
+  {
+   "path": "curveselector/animations/bspline.gif",
+   "bytes": 64798,
+   "sha256": "e8225157cdc03c423dde368b7b08eb02a90928c0346f2910a888cf5601ada50d"
+  },
+  {
+   "path": "curveselector/animations/catmull-rom.gif",
+   "bytes": 69078,
+   "sha256": "493f565ade88cf0c5c1f445e9f82b59a5981a991c96c51c023304fa23c6b98f5"
+  },
+  {
+   "path": "curveselector/animations/chaikin.gif",
+   "bytes": 70354,
+   "sha256": "03d16ba19bb54f5d20694ee88b232ca8a627cf5c5ae3b2936c5dc2f7c4ce3929"
+  },
+  {
+   "path": "curveselector/animations/clothoid.gif",
+   "bytes": 68286,
+   "sha256": "c68c66a06c8fe58fec7986d2fd18e3355007e287bb19c7d5225ae931d5e83dfb"
+  },
+  {
+   "path": "curveselector/animations/natural.gif",
+   "bytes": 74940,
+   "sha256": "e4d69b293b696bad05d7b49ae8f90cd34092296de556ceb98281b55be64cb9df"
+  },
+  {
+   "path": "curveselector/animations/nurbs.gif",
+   "bytes": 64360,
+   "sha256": "d89c3d35f8973910a22dbc16237ae8cffd09a727e2757b492ffe32ed3a020285"
+  },
+  {
+   "path": "curveselector/animations/pchip.gif",
+   "bytes": 79510,
+   "sha256": "8519df080a71149c4e92f39be371709f9781841c4c8f0ad5b744a349042c05bc"
+  },
+  {
+   "path": "curveselector/animations/tcb.gif",
+   "bytes": 71932,
+   "sha256": "da3449997fb55d927e3727655ae3cde488b4933a70e31ee4ed40c9f727a72c44"
+  },
+  {
+   "path": "curveselector/curveselector.py",
+   "bytes": 81470,
+   "sha256": "3c8e5cb151a18b8e79aa8efa38061f898e91db102bc6070a700d076ae037540e"
+  },
+  {
+   "path": "curveselector/curveselector_help_dialog.py",
+   "bytes": 9743,
+   "sha256": "dfb37f4dca76c34227d355a0fe7d0e3000a9139f27135630241dcba666891b2b"
+  },
+  {
+   "path": "curveselector/curveselector_settings_dialog.py",
+   "bytes": 46468,
+   "sha256": "8cce6fb18d78218c89fad3c41e9a30482d060c932463785d502d4d103c2a1f66"
+  },
+  {
+   "path": "curveselector/curveselector_settings_dialog_base.ui",
+   "bytes": 91240,
+   "sha256": "4d1b52f3e74d09666023446d0a9dbf165dd624774729623db10dffb9c6ca356b"
+  },
+  {
+   "path": "curveselector/doc.py",
+   "bytes": 2529,
+   "sha256": "b26c6b8663fc83665e4e0fe41235bf4a02b7ee2b1802dcc4684457fa55c9fc80"
+  },
+  {
+   "path": "curveselector/help/source/_static/css/custom.css",
+   "bytes": 907,
+   "sha256": "2e8bb2166857d7dbe93618535be2311bfa1d66564938be40261326a0d878d35b"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/algo_principle.png",
+   "bytes": 16171,
+   "sha256": "2f3c0b3bff8adc3c66680361df245303c8163d073b2f6b698f90377a02ec0ad2"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/algo_tension.png",
+   "bytes": 22960,
+   "sha256": "88143def3d1b99be1854f1bb64615fc3c0a0c1f586ac1462ee2a0dda6924d41c"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/closing_1_before.png",
+   "bytes": 13039,
+   "sha256": "55378be6a7a4b2b95852ee99b79e2963a7f0fe4a43b32c8407de81fe7712aa53"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/closing_2_closed.png",
+   "bytes": 10349,
+   "sha256": "5874334ae8911802d5af20b27718dbb158697bb6f36c077bc5ebf59364fbe9dd"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/closing_3_adjusted.png",
+   "bytes": 10506,
+   "sha256": "e5d36db532ddf37e901af64a70944cc44096010cacda1120abe2ebf81bce4247"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/closing_4_done.png",
+   "bytes": 12468,
+   "sha256": "d2ca67106b75aa9c43b35c74d4bdff03b42258b87c0f9aa41ebee2b57e23f43e"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/closing_straight.png",
+   "bytes": 12412,
+   "sha256": "ef6e557c0b1af3ad41449b9d5b05697c411f8fdfae01e92a405728caff000d20"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/cusp_nodes.png",
+   "bytes": 8744,
+   "sha256": "848f16d16cf1666e7141126a232c1258cec7f507c4734a915861250431992232"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/density_fixed.png",
+   "bytes": 12926,
+   "sha256": "6389ae128cf09e69491ab367374b29699b7f7ecc0952aa92ea58903db7a5fd19"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/density_regular.png",
+   "bytes": 12108,
+   "sha256": "4cd16d5d3da0378d96a150139d8e112829f6fe64486a901136ca87cd7ebc1351"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/finish_after.png",
+   "bytes": 8614,
+   "sha256": "e98a46256e12815fde275ff3eb89a02ebe402c426953f92ae20fbaf4c5d41913"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/finish_before.png",
+   "bytes": 9596,
+   "sha256": "cd430c56fa1d59216753259416938aca21efa7a3840eb4e57afe6908338e0edc"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/finish_cusp_after.png",
+   "bytes": 10595,
+   "sha256": "00b81c67d25f5dd04d3038ec734b2f84a31376467732fe1d2723a8c094325b2f"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/finish_cusp_before.png",
+   "bytes": 9665,
+   "sha256": "5fab76d24b41a948154aecb818d14c859ae72f4565f860d21da029f651d1811b"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/hero_features_en.png",
+   "bytes": 55015,
+   "sha256": "f4a0c218ae5adf30adce6fd1f3c53b100bc3764a42aa6e8ac5e9a9ecfa0e429c"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/hero_features_fr.png",
+   "bytes": 55542,
+   "sha256": "83dcdecafa6b7647bc2ad12b9f1182b1279149d2d3dfa274d867fa721bda3815"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/menu_en.png",
+   "bytes": 13651,
+   "sha256": "0335e978d4901905834990ff830aaa96cab1c140d74f172e8e1759ab474434e7"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/menu_fr.png",
+   "bytes": 13660,
+   "sha256": "be994c9820c95abfa0fff9d9ed6a9552fc99004987747cf9b90b8c3a0235f405"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/nodes_high.png",
+   "bytes": 14005,
+   "sha256": "8d14fc0c4ccc11404a94dbabff87f8cba23275c6cfe711915f6fb22ae80e4cc7"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/nodes_low.png",
+   "bytes": 13835,
+   "sha256": "0dd3830c17de65d6ba8433f0b6df7c2015da0ca9381f78aeec4fba8c48246df3"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/plugin_icon.svg",
+   "bytes": 905,
+   "sha256": "7c7a03c16dcf30d43efe7d5fbe424f178bad045d78f8f4ff817e837995ff6688"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/points_after.png",
+   "bytes": 3535,
+   "sha256": "9e53876967daa82ee6128522a351bbfb71e4f33d816a0a9314c10d21b3329764"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/points_before.png",
+   "bytes": 11794,
+   "sha256": "a4e1c39a74422201daa8498a79112a290e688583a39f551a96a595ed66a3a3f8"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/polygon_progress.png",
+   "bytes": 12191,
+   "sha256": "3c89e14d67a8664f90cc41e3f8d1e1a1fe1b94482241c8d8df4a2bc2f8d9ecd3"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/reshape_after.png",
+   "bytes": 5471,
+   "sha256": "0602cb5a3615e8cc2c412526b3c0513610c82d3bc4b84e67a24f7997cda93128"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/reshape_before.png",
+   "bytes": 8136,
+   "sha256": "b55e754968e3a6be127fb5d1777548474337644688e711099008745937663f37"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/ring_add_after.png",
+   "bytes": 8402,
+   "sha256": "1dbce3622e9d46ecd3f87a6c599adb6856f9e6949dc1ea35f49f6374229c405d"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/ring_add_before.png",
+   "bytes": 8978,
+   "sha256": "5afc170a39091696ab902abead5d61ca8402764aed20b479e71d8b536572c496"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/ring_fill_after.png",
+   "bytes": 9706,
+   "sha256": "3826d1f0b30e9357339b176001c5e95cf952de4f0f1dc1147aa9475a551b96c8"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/ring_fill_before.png",
+   "bytes": 16303,
+   "sha256": "7f38854cd4cc08a22b4ad3b39767366073618dabfead4d6b830b2c2203861ac1"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_about_en.png",
+   "bytes": 54613,
+   "sha256": "e6f96204a012bc0e384d748262c625ea145540a3e0547dc85cfaa2d6ad9ad035"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_about_fr.png",
+   "bytes": 56151,
+   "sha256": "aac767cdf7ccfd295c60bfa948dd3c78d9b3c2d4260796649ffc8a8a188db7b2"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_parameters_en.png",
+   "bytes": 35505,
+   "sha256": "d790d0e35e5eb980500a1a4eafa2a3524b598fd3b525ce5f0b3440fc72b914f5"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_parameters_fr.png",
+   "bytes": 40686,
+   "sha256": "9f4a537bed5934f13ca6cf32c393afcde8ba92ac44f3ade5bd59de77ed9f2f3a"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_shortcuts_en.png",
+   "bytes": 54646,
+   "sha256": "6ef9fe65efdf4d521d0671b6da4daaa04fc08181bfa278c07e743fc4b3c1e27c"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/settings_shortcuts_fr.png",
+   "bytes": 60090,
+   "sha256": "9135f1c23eb76a55e12d6cc127312d0a994ca82d63991177d56604dbb3f7ec2a"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/smooth_progress.png",
+   "bytes": 8842,
+   "sha256": "84ccc185631d33f54fffefc20f173455dff7bae588841ccbf42ea96afea92655"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/snapping_after.png",
+   "bytes": 13664,
+   "sha256": "8ba9e071387a9017b6d29923df9d014d30050246e9eaad9f25d2370961f17d53"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/snapping_before.png",
+   "bytes": 14146,
+   "sha256": "11eeefd9ca726b996888ba5369c7d2206c4461a70228daad35799791683341f0"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/split_after.png",
+   "bytes": 5071,
+   "sha256": "220f301b973eaaaa3edbe1fd2e8e800917d8da86d9cf51b6036544e4b8810238"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/split_before.png",
+   "bytes": 7735,
+   "sha256": "853a83b3ef6e99b5dcdc01613f7fcf52a618659d5784101fba20f19aa707654d"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/toolbar.png",
+   "bytes": 3848,
+   "sha256": "3913d9fa3446583759f09514bb93cfbb94e76c5fb8a6fa0e73a1aae62613c36d"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/tracing_after.png",
+   "bytes": 14869,
+   "sha256": "455865c2889cf818867abccb57344823a7716dea43c38fbc987e9b7c3a1922f1"
+  },
+  {
+   "path": "curveselector/help/source/_static/img/tracing_before.png",
+   "bytes": 16127,
+   "sha256": "9ec94fa61b3473687efde9247013d349c3637345ec3aaaffb0e4e61074a8755e"
+  },
+  {
+   "path": "curveselector/help/source/conf_shared.py",
+   "bytes": 1021,
+   "sha256": "4dcb0505b75bdbc93fb378d727b2fea1e5294d9d0b0fd282ff4571dbd27cc6c6"
+  },
+  {
+   "path": "curveselector/help/source/en/algorithm.rst",
+   "bytes": 6562,
+   "sha256": "407bd8653f2111e8b81741ddaea5fdc525b378fc8c64396f6bfcb18cde6a673f"
+  },
+  {
+   "path": "curveselector/help/source/en/archaeology.rst",
+   "bytes": 2368,
+   "sha256": "c4e248f922e89b74af2eaf244aa0d43bb8bf8bca7b4cd1272059956ad1c534ab"
+  },
+  {
+   "path": "curveselector/help/source/en/behaviour.rst",
+   "bytes": 1411,
+   "sha256": "eddacf4c722d4f0a2354495ec25a63f8d809be9034ec84e2c49af928bee035b8"
+  },
+  {
+   "path": "curveselector/help/source/en/changelog.rst",
+   "bytes": 1300,
+   "sha256": "1498342e8af00d1315dc12f22b36c016fa605b6247a193013cb05e964210e935"
+  },
+  {
+   "path": "curveselector/help/source/en/conf.py",
+   "bytes": 155,
+   "sha256": "969a0834b62714f39ba3039021d0955bd195d988d98b5c368ee2c52b54489f62"
+  },
+  {
+   "path": "curveselector/help/source/en/drawing.rst",
+   "bytes": 2051,
+   "sha256": "1f88bcadd89dbc68b793181217e335f63cbd648a13c8fa939677931ea20275be"
+  },
+  {
+   "path": "curveselector/help/source/en/faq.rst",
+   "bytes": 2026,
+   "sha256": "129e41cf54c277eedcf265db7e8e09c0f4f1144270682dfb39d7fd32d4820a61"
+  },
+  {
+   "path": "curveselector/help/source/en/finishing.rst",
+   "bytes": 3292,
+   "sha256": "e0fa81301128c108a26f2319642eaaf33af4ec47e5526c3a6a6145234adc7524"
+  },
+  {
+   "path": "curveselector/help/source/en/index.rst",
+   "bytes": 2006,
+   "sha256": "46df2f2240d0eb1f66abe6647be1168b1a9611b128cf9ef3f482bdcb32f68eb7"
+  },
+  {
+   "path": "curveselector/help/source/en/installation.rst",
+   "bytes": 768,
+   "sha256": "dbd4c2e1830f3e97e71909cb42f5583be14407166fb07b5098324a5830fe9d13"
+  },
+  {
+   "path": "curveselector/help/source/en/interface.rst",
+   "bytes": 1897,
+   "sha256": "d2b026ad77251f5d64ef7e496bd162a071c8d8af4fc42dc0b77a1f46b7db4c76"
+  },
+  {
+   "path": "curveselector/help/source/en/methods/digitize.rst",
+   "bytes": 686,
+   "sha256": "45047adb6b6f5449f1c413ae1f0f78b31db38e8f0a56f1e636951d8da62403ae"
+  },
+  {
+   "path": "curveselector/help/source/en/methods/points.rst",
+   "bytes": 1192,
+   "sha256": "7be64e601578b274a215808f0707c9b13526572c9df97c21c69e157fb90964f6"
+  },
+  {
+   "path": "curveselector/help/source/en/methods/reshape.rst",
+   "bytes": 961,
+   "sha256": "d9f531b16d471041089432c3ae43813912c65ae10c37e23ec9b3ebc52e7c1bda"
+  },
+  {
+   "path": "curveselector/help/source/en/methods/rings.rst",
+   "bytes": 1430,
+   "sha256": "48f58c301199e7bb8cf36fadd654eeaed88072c8fa354a33366ddf6969e46d40"
+  },
+  {
+   "path": "curveselector/help/source/en/methods/split.rst",
+   "bytes": 851,
+   "sha256": "5ba3f1db4eefdd0a3b8d932b8cca5e86f083c014d5ea1f7750a8a1d1db4f8edc"
+  },
+  {
+   "path": "curveselector/help/source/en/quickstart.rst",
+   "bytes": 1161,
+   "sha256": "84cfc3e189142202ac5f22a045fd0f595cbccae4431e5367c3f7044dba9ea112"
+  },
+  {
+   "path": "curveselector/help/source/en/settings.rst",
+   "bytes": 2280,
+   "sha256": "e4dfd1c14ac3b5b7a645bc30567e017ced2841c0846cc2ec4bfb39871e740a0b"
+  },
+  {
+   "path": "curveselector/help/source/en/shortcuts.rst",
+   "bytes": 2344,
+   "sha256": "02a580fe1b144e76b25ff64a6f40ec4d9894b3d8981dc111918bbc521d68fa61"
+  },
+  {
+   "path": "curveselector/help/source/en/snapping.rst",
+   "bytes": 1660,
+   "sha256": "5f1143b00ab6849efc861e59c7de377a1e519ecfeb99d858223b24e8339747ec"
+  },
+  {
+   "path": "curveselector/help/source/fr/algorithm.rst",
+   "bytes": 7385,
+   "sha256": "54bbb505b012d7a5eb188cc32fb31bb8b46cd476bc665d1c9eec62df2808093f"
+  },
+  {
+   "path": "curveselector/help/source/fr/archaeology.rst",
+   "bytes": 2710,
+   "sha256": "5d8e1a53bdbad9f37e6918c9504a026436365217b6f0b94c4635a471333332c8"
+  },
+  {
+   "path": "curveselector/help/source/fr/behaviour.rst",
+   "bytes": 1641,
+   "sha256": "dbc2ff036588b912b3ebd164a83dfae5fefbe98e75633837788ce3e9dec89a8c"
+  },
+  {
+   "path": "curveselector/help/source/fr/changelog.rst",
+   "bytes": 1502,
+   "sha256": "2db85ba176ee565a4c16aeea6b53c1bb7fe9a41f598238fa0643321544f44113"
+  },
+  {
+   "path": "curveselector/help/source/fr/conf.py",
+   "bytes": 155,
+   "sha256": "fa7736e70127355ee295ea18a5589d717c3010e11a06cbaa145d80e5bcb9bb8f"
+  },
+  {
+   "path": "curveselector/help/source/fr/drawing.rst",
+   "bytes": 2239,
+   "sha256": "c6ed513e2e31e675815523169225e463153d21841d7ff4635e8d585cf8baf464"
+  },
+  {
+   "path": "curveselector/help/source/fr/faq.rst",
+   "bytes": 2372,
+   "sha256": "cd38c2faf4a8e128752a9e902054761d4637f90a06a0731bcf808782ffcda68c"
+  },
+  {
+   "path": "curveselector/help/source/fr/finishing.rst",
+   "bytes": 3488,
+   "sha256": "f9071eec4c4dc6995d40164c621b9564045742b8b85879f7b3bfceae42c021fc"
+  },
+  {
+   "path": "curveselector/help/source/fr/index.rst",
+   "bytes": 2260,
+   "sha256": "859d9632c9e0678d6631de8c7681eb79ecfa9d859b0771c4b3c4eb188019c9ed"
+  },
+  {
+   "path": "curveselector/help/source/fr/installation.rst",
+   "bytes": 908,
+   "sha256": "3341a6eca2782afb2b621c209e12e226c20ba70ef318f342027a721d4f0fdd5d"
+  },
+  {
+   "path": "curveselector/help/source/fr/interface.rst",
+   "bytes": 2219,
+   "sha256": "12fde78eba2ed2244a96d8e81b0185a69edf2e51d701067546daaf35608cc08f"
+  },
+  {
+   "path": "curveselector/help/source/fr/methods/digitize.rst",
+   "bytes": 750,
+   "sha256": "870db26f83cc2c36460f217b5b3423c6affe8e9288dda208b87fb8682e21c92b"
+  },
+  {
+   "path": "curveselector/help/source/fr/methods/points.rst",
+   "bytes": 1389,
+   "sha256": "c1f079a54531995e3fb52bb91b7bf645389d7ff5fb6c142d9116adbadf7e65dd"
+  },
+  {
+   "path": "curveselector/help/source/fr/methods/reshape.rst",
+   "bytes": 1054,
+   "sha256": "61ccb31b8608f40451ed7f5d0ea80be90061ee8fa21bf30b4ed456e50d31153c"
+  },
+  {
+   "path": "curveselector/help/source/fr/methods/rings.rst",
+   "bytes": 1649,
+   "sha256": "33d2d1183a890534d1e988632fc9c73f78f842f1e77d10b15dc46174058d5411"
+  },
+  {
+   "path": "curveselector/help/source/fr/methods/split.rst",
+   "bytes": 938,
+   "sha256": "a1e6ad468006c2d36976662e5d10879433b4553254495843c9bf69ed04187075"
+  },
+  {
+   "path": "curveselector/help/source/fr/quickstart.rst",
+   "bytes": 1367,
+   "sha256": "91bbc88883c8d1355c36d7a27d048d01f06917e8631a5826de3bac9e19ce9c59"
+  },
+  {
+   "path": "curveselector/help/source/fr/settings.rst",
+   "bytes": 2630,
+   "sha256": "87b40164b69530f6c8b59e1221b0be955af022a470ce80fe6e9f83c6aac514c0"
+  },
+  {
+   "path": "curveselector/help/source/fr/shortcuts.rst",
+   "bytes": 2589,
+   "sha256": "a182fdd0eafab5aeb898f4d6a84b9a64110319fa5bc533f7696164820459d298"
+  },
+  {
+   "path": "curveselector/help/source/fr/snapping.rst",
+   "bytes": 1826,
+   "sha256": "6396976b3826817f284790e05bcf808d9bcacf00f53719da43f028878314b403"
+  },
+  {
+   "path": "curveselector/help/source/landing/index.html",
+   "bytes": 504,
+   "sha256": "8ea1ef3576a19da0f7d9220bb8b2115130bc22deb89a224c77baffab01b2f3b5"
+  },
+  {
+   "path": "curveselector/i18n/CurveSelector_fr.ts",
+   "bytes": 17368,
+   "sha256": "400447dd2422ce267c14e98490f1e6b32aa732ee57b7be71d475bc14ef0346aa"
+  },
+  {
+   "path": "curveselector/icons/addRing_icon.svg",
+   "bytes": 510,
+   "sha256": "3a4dc638138eb20b58c3b12f7c61c11dd4e3ad46d1bf44e12ef557bcfde05a9f"
+  },
+  {
+   "path": "curveselector/icons/cancel_icon.svg",
+   "bytes": 301,
+   "sha256": "74e2aa9c449da070ff5dd2b6bd503c1ebc160392e11ea8a0b5808d64b99e288a"
+  },
+  {
+   "path": "curveselector/icons/clearText_icon.svg",
+   "bytes": 335,
+   "sha256": "18b0263155ecb47371c1446fd821dee6f8d3441e25579d8d23c698fdfe58975b"
+  },
+  {
+   "path": "curveselector/icons/cuspnode_icon.svg",
+   "bytes": 544,
+   "sha256": "f9b8cba4fb77270ee524c80f45d86b80040bcc03ef583245a9c17ecc6a1c91e1"
+  },
+  {
+   "path": "curveselector/icons/fillColor_icon.svg",
+   "bytes": 601,
+   "sha256": "c52842c6b217d4a48af50ee120b02a4ca28b77847a1e4a122d3e4d1d98e07d84"
+  },
+  {
+   "path": "curveselector/icons/fillRing_icon.svg",
+   "bytes": 433,
+   "sha256": "cfd263a806e22f75d74b5576d03fd0ffeef867f7eb9c4a0bf12f8bbe9ee95390"
+  },
+  {
+   "path": "curveselector/icons/help_icon.svg",
+   "bytes": 480,
+   "sha256": "efeed1ae74c9d0aa3bb5729102564d7b5c61f7db6f1007d271569e5609891fee"
+  },
+  {
+   "path": "curveselector/icons/info.png",
+   "bytes": 5964,
+   "sha256": "9c4cc9dfa1b70a2ec7da9cdb6b6b1188af78e3e8e082c31bd26d90b04b646d34"
+  },
+  {
+   "path": "curveselector/icons/lineColor_icon.svg",
+   "bytes": 762,
+   "sha256": "4070f0878177f3e7296ee38fbb092050400d1cd91d6102e67534616656ebed62"
+  },
+  {
+   "path": "curveselector/icons/lineWidth_icon.svg",
+   "bytes": 476,
+   "sha256": "f330403bd1a8a23e8d90f356eea80ce6f85205c989b04c57805f53fa7e85f99f"
+  },
+  {
+   "path": "curveselector/icons/logoKheper3D.svg",
+   "bytes": 1788,
+   "sha256": "537f2c46bd91bc43eeb56cec696fe47aa799b97c7e712ec1dfbe39e448e51a63"
+  },
+  {
+   "path": "curveselector/icons/nodes_icon.svg",
+   "bytes": 591,
+   "sha256": "1b89d70b42a03b7cb89a6ca3031dbd0215924a7d5f7dcd702225605fe560a46c"
+  },
+  {
+   "path": "curveselector/icons/parameters_icon.svg",
+   "bytes": 495,
+   "sha256": "62da5fb99e1452fb37d6258b61ffd7b32716b09bcda48eddc1be9f337ecf9944"
+  },
+  {
+   "path": "curveselector/icons/plugin_icon.svg",
+   "bytes": 905,
+   "sha256": "7c7a03c16dcf30d43efe7d5fbe424f178bad045d78f8f4ff817e837995ff6688"
+  },
+  {
+   "path": "curveselector/icons/pointsAlongCurve_icon.svg",
+   "bytes": 537,
+   "sha256": "c41733d812b4cd10b71b139385a989fd9872cd9d912b86e8767a6f86331fbfb4"
+  },
+  {
+   "path": "curveselector/icons/reshape_icon.svg",
+   "bytes": 639,
+   "sha256": "e0b24a705eee0d963d28a50eb2f9ebb5b8543658363bfdead8bd0de220541239"
+  },
+  {
+   "path": "curveselector/icons/settings_icon.svg",
+   "bytes": 810,
+   "sha256": "cb1182ccef2a946ff35fe4be9b3bb47312b4a46862086d79242115e31f665124"
+  },
+  {
+   "path": "curveselector/icons/shortcut_icon.png",
+   "bytes": 1524,
+   "sha256": "2d95668a5b9a53c885ad27cf4a79f69e1f782c87edde5fc4f346ff61af149a40"
+  },
+  {
+   "path": "curveselector/icons/shortcut_icon_small.png",
+   "bytes": 1339,
+   "sha256": "89f76b0103ec3d8ae7e6e2bac9a5136c2427b24a47c82fd5c551e9ae272cafdf"
+  },
+  {
+   "path": "curveselector/icons/showVerticesOff_icon.svg",
+   "bytes": 814,
+   "sha256": "4dc4be0f205f93eaf320fc67f97d957ce8b5792a1d267effed7c2b2367ec2456"
+  },
+  {
+   "path": "curveselector/icons/showVerticesOn_icon.svg",
+   "bytes": 603,
+   "sha256": "af00c3df350ca699a9c52632aaac67bd3e492ec450b975014a5fb3f718f3c1e3"
+  },
+  {
+   "path": "curveselector/icons/smoothNode_icon.svg",
+   "bytes": 619,
+   "sha256": "f97e115ecef8a373638bb06f28e885b7e8aa9a5954f3ab3e5b6139c2bff42a2c"
+  },
+  {
+   "path": "curveselector/icons/splitFeatures_icon.svg",
+   "bytes": 535,
+   "sha256": "036a9e967d67f4597a0fa08a7da9eaf200afccd387f2d04d05a3d703b0963ffb"
+  },
+  {
+   "path": "curveselector/icons/tension_icon.svg",
+   "bytes": 746,
+   "sha256": "83c95840b75db7a0ce804bf0f48bfc5e46f3628107554ae3eac76e00b9982367"
+  },
+  {
+   "path": "curveselector/icons/undo_icon.svg",
+   "bytes": 376,
+   "sha256": "a4bc12c16c890e0a04fb38ca225194f61bea0193a5f91cb925b9bc3f01b35d2e"
+  },
+  {
+   "path": "curveselector/metadata.txt",
+   "bytes": 6468,
+   "sha256": "3076a12f170d0dd29fe5973e9435c1d61f1ed4dd4a5407476cd6651304a6e981"
+  },
+  {
+   "path": "curveselector/settings.py",
+   "bytes": 3552,
+   "sha256": "69e1ab8b63cacddb6dcb2f8b6b94d27e735ec8dc38e06d023eef6075ac59e870"
+  },
+  {
+   "path": "curveselector/shortcut_utils.py",
+   "bytes": 7399,
+   "sha256": "9452dca952b9c39ccac50312a14627961bf44755994d25af201e7ac6386253c6"
+  },
+  {
+   "path": "curveselector/spline.py",
+   "bytes": 55166,
+   "sha256": "e2271aa394d8f916d68d134aaae7036d2fc9300d2dbf14301a7f1095bcc92163"
+  }
+ ]
+}
