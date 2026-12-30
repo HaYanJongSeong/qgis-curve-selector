@@ -62,14 +62,21 @@ def normalize_algorithm(algorithm):
 
 
 class Node:
-    __slots__ = ("x", "y", "cusp", "trace")
+    __slots__ = ("x", "y", "cusp", "trace", "hr", "hl")
 
-    def __init__(self, x, y, cusp=False, trace=None):
+    def __init__(self, x, y, cusp=False, trace=None, hr=None, hl=None):
         self.x = float(x)
         self.y = float(y)
         self.cusp = bool(cusp)
         # list of (x, y) from the previous node to this one (both included), or None
         self.trace = trace
+        # Bezier (QGIS poly-Bezier) handle offsets from the anchor: right handle (towards the
+        # next node) and left handle (towards the previous one). None = retracted (straight).
+        self.hr = tuple(hr) if hr is not None else None
+        self.hl = tuple(hl) if hl is not None else None
+
+    def clone(self):
+        return Node(self.x, self.y, cusp=self.cusp, trace=self.trace, hr=self.hr, hl=self.hl)
 
     def xy(self):
         return (self.x, self.y)
@@ -532,6 +539,30 @@ def _is_break(nodes, i):
     return i + 1 < len(nodes) and bool(nodes[i + 1].trace)
 
 
+def _bezier_run_nodes(run_nodes, samples):
+    """
+    QGIS Poly-Bezier segments: one cubic Bezier per pair of anchors, with the handles carried by
+    the nodes themselves (node.hr = right handle offset, node.hl = left handle offset).
+    A node without a handle has retracted handles -> the segment is a straight line (QGIS default
+    until the anchor is dragged).
+    """
+    segs = []
+    nodes_n = max(2, int(samples))
+    for a, b in zip(run_nodes, run_nodes[1:]):
+        P0 = np.array((a.x, a.y), dtype=float)
+        P3 = np.array((b.x, b.y), dtype=float)
+        hr = getattr(a, "hr", None) or (0.0, 0.0)
+        hl = getattr(b, "hl", None) or (0.0, 0.0)
+        hr = np.array(hr, dtype=float)
+        hl = np.array(hl, dtype=float)
+        if not hr.any() and not hl.any():
+            # retracted handles: QGIS poly-Bezier draws a straight segment
+            segs.append(np.array([P0, P3], dtype=float))
+            continue
+        segs.append(cubicBezier(P0, P0 + hr, P3 + hl, P3, nodes_n))
+    return segs
+
+
 def segments(nodes, tension, samples, closed=False, max_spacing=None,
              algorithm=DEFAULT_ALGORITHM):
     """
@@ -550,6 +581,8 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
         breaks = [i for i in range(n) if nodes[i].cusp or nodes[i].trace
                   or (nodes[(i + 1) % n].trace)]
         if not breaks:
+            if algorithm == ALGORITHM_BEZIER:
+                return _bezier_run_nodes(list(nodes) + [nodes[0].clone()], samples)
             return interpolate_run([nd.xy() for nd in nodes], tension, samples, closed=True,
                                    max_spacing=max_spacing, algorithm=algorithm)
         # rotate so the sequence starts (and ends) on a break, then treat as open
@@ -572,9 +605,12 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
         j = i + 1
         while j < n - 1 and not _is_break(nodes, j):
             j += 1
-        run = [nd.xy() for nd in nodes[i:j + 1]]
-        result.extend(interpolate_run(run, tension, samples, max_spacing=max_spacing,
-                                      algorithm=algorithm))
+        if algorithm == ALGORITHM_BEZIER:
+            result.extend(_bezier_run_nodes(nodes[i:j + 1], samples))
+        else:
+            run = [nd.xy() for nd in nodes[i:j + 1]]
+            result.extend(interpolate_run(run, tension, samples, max_spacing=max_spacing,
+                                          algorithm=algorithm))
         i = j
     return result
 

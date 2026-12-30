@@ -65,7 +65,11 @@ class TestCommonContract(unittest.TestCase):
             segs = spline.segments(nodes, 0.5, 12, algorithm=alg)
             self.assertEqual(len(segs), len(self.PTS) - 1, alg)
             for seg in segs:
-                self.assertEqual(len(seg), 12, alg)
+                if alg == "bezier":
+                    # no drag = retained handles = straight segment (two points)
+                    self.assertGreaterEqual(len(seg), 2, alg)
+                else:
+                    self.assertEqual(len(seg), 12, alg)
                 self.assertTrue(np.all(np.isfinite(seg)), alg)
             joined = spline.join(segs)
             self.assertEqual(joined[0], self.PTS[0], alg)
@@ -260,6 +264,42 @@ class TestCatmullRom(unittest.TestCase):
         segs = spline.interpolate_run(pts, 0.5, 12, max_spacing=2.0, algorithm="catmull-rom")
         joined = spline.join(segs)
         self.assertLessEqual(max_spacing(joined), 2.0)
+
+
+class TestBezierHandles(unittest.TestCase):
+    """QGIS Poly-Bezier: anchors with handles; no handle (no drag) = straight segment."""
+
+    def test_no_handle_is_straight(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 0), spline.Node(10, 10)]
+        segs = spline.segments(nodes, 0.5, 8, algorithm="bezier")
+        self.assertEqual(len(segs), 2)
+        first = np.asarray(segs[0])
+        self.assertAlmostEqual(float(np.max(np.abs(first[:, 1]))), 0.0, places=6)
+        self.assertTrue(np.allclose(first[0], (0, 0)))
+        self.assertTrue(np.allclose(first[-1], (10, 0)))
+
+    def test_dragged_handle_bulges_segment(self):
+        a = spline.Node(0, 0)
+        b = spline.Node(10, 0)
+        b.hr = (0, 8)
+        b.hl = (0, -8)
+        segs = spline.segments([a, b], 0.5, 16, algorithm="bezier")
+        ys = np.asarray(segs[0])[:, 1]
+        self.assertTrue(np.allclose(segs[0][0], (0, 0)))
+        self.assertTrue(np.allclose(segs[0][-1], (10, 0)))
+        # the left handle of b pulls the incoming segment down (symmetric handle)
+        self.assertLess(float(ys.min()), -1.0)
+
+    def test_closed_ring_with_handles(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 0), spline.Node(10, 10), spline.Node(0, 10)]
+        for nd in nodes:
+            nd.hr = (0, 3)
+            nd.hl = (0, -3)
+        segs = spline.segments(nodes, 0.5, 8, closed=True, algorithm="bezier")
+        self.assertEqual(len(segs), 4)
+        joined = spline.join(segs)
+        self.assertTrue(np.allclose(joined[0], joined[-1]))
+        self.assertGreater(polyline_area(joined), 20.0)
 
 
 if __name__ == "__main__":

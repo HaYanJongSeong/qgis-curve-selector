@@ -687,7 +687,14 @@ class CurveSelectorTool(QgsMapToolCapture):
         return len(self.nodes)
 
     def cadCanvasPressEvent(self, event):
-        pass
+        # Remember where the press happened: in Bezier mode the pressed point is the anchor and
+        # dragging the mouse away sets the symmetric handles (QGIS poly-Bezier behaviour).
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressPoint = QgsPointXY(event.mapPoint())
+            self._pressPixel = event.pixelPoint()
+        else:
+            self._pressPoint = None
+            self._pressPixel = None
 
     def cadCanvasReleaseEvent(self, event):
         layer = self.currentVectorLayer()
@@ -730,7 +737,19 @@ class CurveSelectorTool(QgsMapToolCapture):
         trace = None
         if self.nodes:
             trace = self._tracePath(QgsPointXY(self.nodes[-1].x, self.nodes[-1].y), point, event, True)
-        self.nodes.append(Node(point.x(), point.y(), cusp=self._cuspActive(event), trace=trace))
+        handle = None
+        press = getattr(self, "_pressPoint", None)
+        press_pixel = getattr(self, "_pressPixel", None)
+        if self.algorithm() == "bezier" and press is not None and press_pixel is not None:
+            drag_px = pixel - press_pixel
+            if abs(drag_px.x()) > 3 or abs(drag_px.y()) > 3:
+                # QGIS Poly-Bezier: the press point is the anchor, the drag vector is the handle
+                dx = point.x() - press.x()
+                dy = point.y() - press.y()
+                point = press
+                handle = (dx, dy)
+        self.nodes.append(Node(point.x(), point.y(), cusp=self._cuspActive(event), trace=trace,
+                               hr=handle, hl=(-handle[0], -handle[1]) if handle else None))
         self.lastClickPixel = pixel
         self.cursorPoint = point
         self.cursorTrace = None
@@ -1217,10 +1236,15 @@ class CurveSelectorTool(QgsMapToolCapture):
                 continue
             if not gbox.intersects(box):
                 continue
-            if g.intersects(geometry):
-                geometry = geometry.difference(g)
-                if geometry.isEmpty():
-                    break
+            # Only cut a real area overlap. `intersects` is also true when a neighbour merely
+            # touches the boundary (shared edge): the difference then costs a full GEOS run and
+            # changes nothing (dense parcel layers: hundreds of touching neighbours = tens of seconds).
+            if not (g.overlaps(geometry) or g.contains(geometry) or g.isGeosEqual(geometry)):
+                continue
+            geometry = geometry.difference(g)
+            if geometry.isEmpty():
+                break
+            box = geometry.boundingBox()
         return geometry
 
     def _candidates(self, layer, geometry):
