@@ -48,6 +48,9 @@ CURVE_HEAD = (29, 78, 216)
 POINT_COLOR = (220, 38, 38)
 POINT_RING = (255, 255, 255)
 CLICK_HALO = (254, 202, 202)
+COMPARE_COLOR = (150, 150, 150)
+DASH_LENGTH = 7
+DASH_GAP = 4
 
 # Clicked points for each algorithm (logical 300x160 coordinates, kept inside
 # the frame). Bezier and 3-point arc use 5 clicks so the 3-point rhythm
@@ -56,7 +59,7 @@ POINTS = {
     "catmull-rom": [(20, 120), (80, 40), (150, 110), (220, 50), (280, 100)],
     "bezier": [(24, 122), (86, 34), (150, 112), (214, 40), (276, 106)],
     "nurbs": [(24, 124), (84, 30), (150, 122), (216, 32), (276, 108)],
-    "akima": [(20, 112), (78, 42), (136, 112), (198, 36), (232, 104), (280, 70)],
+    "akima": [(20, 120), (100, 30), (110, 120), (120, 30), (280, 110)],
     "arc3": [(26, 124), (88, 36), (152, 114), (216, 44), (274, 104)],
     "chaikin": [(24, 126), (82, 30), (150, 122), (220, 32), (276, 102)],
     "tcb": [(22, 118), (82, 34), (150, 114), (218, 40), (278, 96)],
@@ -138,7 +141,39 @@ def draw_curve(draw, curve, fraction):
     draw.ellipse((hx - r, hy - r, hx + r, hy + r), fill=CURVE_HEAD)
 
 
-def render_frames(points, curve):
+def draw_dashed_polyline(draw, points, color, width, dash_length, gap_length):
+    """Dashed polyline in draw coordinates using a constant arc-length pattern."""
+    pattern = dash_length + gap_length
+    walked = 0.0
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length <= 0.0:
+            continue
+        position = 0.0
+        while position < length:
+            phase = walked % pattern
+            if phase < dash_length:
+                step = min(dash_length - phase, length - position)
+                start = position / length
+                end = (position + step) / length
+                draw.line(((x0 + (x1 - x0) * start, y0 + (y1 - y0) * start),
+                           (x0 + (x1 - x0) * end, y0 + (y1 - y0) * end)),
+                          fill=color, width=width)
+            else:
+                step = min(pattern - phase, length - position)
+            position += step
+            walked += step
+
+
+def draw_overlay(draw, curve):
+    scaled = [(x * SUPERSAMPLE, y * SUPERSAMPLE) for x, y in curve]
+    draw_dashed_polyline(draw, scaled, COMPARE_COLOR,
+                         int(round(1 * SUPERSAMPLE)),
+                         DASH_LENGTH * SUPERSAMPLE,
+                         DASH_GAP * SUPERSAMPLE)
+
+
+def render_frames(points, curve, overlay=None):
     """Logical-size RGB frames: clicks appear, then the curve is drawn."""
     frames = []
     for index in range(len(points)):
@@ -152,12 +187,16 @@ def render_frames(points, curve):
         fraction = step / float(DRAW_FRAMES)
         image = Image.new("RGB", (WIDTH * SUPERSAMPLE, HEIGHT * SUPERSAMPLE), BACKGROUND)
         draw = ImageDraw.Draw(image)
+        if overlay is not None:
+            draw_overlay(draw, overlay)
         draw_curve(draw, curve, fraction)
         draw_points(draw, points, len(points))
         frames.append(image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS))
     for _ in range(HOLD_FRAMES):
         image = Image.new("RGB", (WIDTH * SUPERSAMPLE, HEIGHT * SUPERSAMPLE), BACKGROUND)
         draw = ImageDraw.Draw(image)
+        if overlay is not None:
+            draw_overlay(draw, overlay)
         draw_curve(draw, curve, 1.0)
         draw_points(draw, points, len(points))
         frames.append(image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS))
@@ -184,7 +223,8 @@ def main():
         if min(xs) < 4 or max(xs) > WIDTH - 4 or min(ys) < 4 or max(ys) > HEIGHT - 4:
             print("WARNING: %s curve leaves the frame: x %.1f..%.1f, y %.1f..%.1f"
                   % (key, min(xs), max(xs), min(ys), max(ys)))
-        frames = render_frames(points, curve)
+        overlay = trace_curve("catmull-rom", points) if key == "akima" else None
+        frames = render_frames(points, curve, overlay=overlay)
         path = os.path.join(OUTPUT_DIR, key + ".gif")
         save_gif(frames, path)
         size_kb = os.path.getsize(path) / 1024.0
