@@ -9,7 +9,7 @@ place a cusp node (sharp corner). Three curve algorithms are available in the
 settings dialog (*Settings...*, shortcut `P`):
 
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
-- **Bézier**: QGIS Poly-Bézier, updated: click = anchor, **click-drag = symmetric handles** (no drag = straight segment)
+- **Bézier**: click-only 3-point arc style: 3 consecutive clicks are start / a point the curve passes through / end (quadratic Bézier through them); after the first arc each new arc reuses the end point and needs 2 more clicks — same click rhythm as QGIS "Digitize with Curve", drawn as Bézier. An incomplete tail is joined straight.
 - **NURBS**: QGIS-style NURBS: clicked points are control points, degree 3, clamped uniform knot vector, de Boor sampling (closed rings append the first control point)
 
 ## Features

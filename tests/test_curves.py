@@ -266,35 +266,34 @@ class TestCatmullRom(unittest.TestCase):
         self.assertLessEqual(max_spacing(joined), 2.0)
 
 
-class TestBezierHandles(unittest.TestCase):
-    """QGIS Poly-Bezier: anchors with handles; no handle (no drag) = straight segment."""
+class TestBezierThreePointArc(unittest.TestCase):
+    """Click-only Bezier, QGIS 'Digitize with Curve' 3-point style: start / through / end."""
 
-    def test_no_handle_is_straight(self):
-        nodes = [spline.Node(0, 0), spline.Node(10, 0), spline.Node(10, 10)]
-        segs = spline.segments(nodes, 0.5, 8, algorithm="bezier")
+    def test_arc_passes_through_middle_click(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 6), spline.Node(20, 0)]
+        segs = spline.segments(nodes, 0.5, 10, algorithm="bezier")
         self.assertEqual(len(segs), 2)
-        first = np.asarray(segs[0])
-        self.assertAlmostEqual(float(np.max(np.abs(first[:, 1]))), 0.0, places=6)
-        self.assertTrue(np.allclose(first[0], (0, 0)))
-        self.assertTrue(np.allclose(first[-1], (10, 0)))
-
-    def test_dragged_handle_bulges_segment(self):
-        a = spline.Node(0, 0)
-        b = spline.Node(10, 0)
-        b.hr = (0, 8)
-        b.hl = (0, -8)
-        segs = spline.segments([a, b], 0.5, 16, algorithm="bezier")
-        ys = np.asarray(segs[0])[:, 1]
+        joined = np.asarray(spline.join(segs))
         self.assertTrue(np.allclose(segs[0][0], (0, 0)))
-        self.assertTrue(np.allclose(segs[0][-1], (10, 0)))
-        # the left handle of b pulls the incoming segment down (symmetric handle)
-        self.assertLess(float(ys.min()), -1.0)
+        self.assertTrue(np.allclose(segs[-1][-1], (20, 0)))
+        d = min(math.hypot(x - 10, y - 6) for x, y in joined)
+        self.assertLess(d, 0.2)
+        # it is a curve, not the straight chord
+        self.assertGreater(float(joined[:, 1].max()), 1.0)
 
-    def test_closed_ring_with_handles(self):
-        nodes = [spline.Node(0, 0), spline.Node(10, 0), spline.Node(10, 10), spline.Node(0, 10)]
-        for nd in nodes:
-            nd.hr = (0, 3)
-            nd.hl = (0, -3)
+    def test_two_points_straight(self):
+        segs = spline.segments([spline.Node(0, 0), spline.Node(5, 5)], 0.5, 10, algorithm="bezier")
+        self.assertEqual(len(segs), 1)
+        np.testing.assert_allclose(np.vstack(segs), [[0, 0], [5, 5]])
+
+    def test_fourth_point_straight_tail(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 6), spline.Node(20, 0), spline.Node(30, 4)]
+        segs = spline.segments(nodes, 0.5, 10, algorithm="bezier")
+        self.assertEqual(len(segs), 3)
+        np.testing.assert_allclose(segs[2], [[20, 0], [30, 4]])
+
+    def test_closed_ring(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 6), spline.Node(20, 0), spline.Node(10, -6)]
         segs = spline.segments(nodes, 0.5, 8, closed=True, algorithm="bezier")
         self.assertEqual(len(segs), 4)
         joined = spline.join(segs)

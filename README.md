@@ -17,7 +17,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 | 알고리즘 | 특징 |
 |---|---|
 | Catmull-Rom | 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값, 원래 엔진) |
-| Bézier | QGIS Poly-Bézier와 동일: 클릭이 anchor, **드래그하면 대칭 핸들**(드래그 없으면 직선) |
+| Bézier | 클릭만: 연속 3점(시작·통과점·끝)을 지나는 2차 Bézier 호. QGIS Digitize with Curve 3점 방식과 같은 클릭 리듬(첫 호 3클릭, 다음 호부터 2클릭) |
 | NURBS | QGIS 방식: 클릭한 점이 제어점, 차수 3, clamped 균일 knot, de Boor 샘플링. 곡선은 제어점을 지나지 않고 점 쪽으로 휘어짐(닫힌 링은 첫 제어점을 뒤에 추가) |
 
 ## 기능
@@ -77,7 +77,7 @@ CurveSelector is a QGIS plugin to digitize lines and polygons mixing **smooth cu
 Pick the curve algorithm in the settings dialog (shortcut `P`):
 
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
-- **Bézier**: QGIS Poly-Bézier, updated: click = anchor, **click-drag = symmetric handles** (no drag = straight segment)
+- **Bézier**: click-only 3-point arc style: 3 consecutive clicks are start / a point the curve passes through / end (quadratic Bézier through them); after the first arc each new arc reuses the end point and needs 2 more clicks — same click rhythm as QGIS "Digitize with Curve", drawn as Bézier. An incomplete tail is joined straight.
 - **NURBS**: QGIS-style control-point NURBS — clicked points are control points (degree 3, clamped uniform knots, de Boor sampling; a closed ring appends the first control point). The curve is attracted to but does not pass through the points
 
 The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.

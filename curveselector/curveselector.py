@@ -687,15 +687,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         return len(self.nodes)
 
     def cadCanvasPressEvent(self, event):
-        # Remember where the press happened: in Bezier mode the pressed point is the anchor and
-        # dragging the mouse away sets the symmetric handles (QGIS poly-Bezier behaviour).
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._pressPoint = QgsPointXY(event.mapPoint())
-            self._pressPixel = event.pixelPoint()
-        else:
-            self._pressPoint = None
-            self._pressPixel = None
-        self._dragPreview = None
+        pass
 
     def cadCanvasReleaseEvent(self, event):
         layer = self.currentVectorLayer()
@@ -738,23 +730,10 @@ class CurveSelectorTool(QgsMapToolCapture):
         trace = None
         if self.nodes:
             trace = self._tracePath(QgsPointXY(self.nodes[-1].x, self.nodes[-1].y), point, event, True)
-        handle = None
-        press = getattr(self, "_pressPoint", None)
-        press_pixel = getattr(self, "_pressPixel", None)
-        if self.algorithm() == "bezier" and press is not None and press_pixel is not None:
-            drag_px = pixel - press_pixel
-            if abs(drag_px.x()) > 3 or abs(drag_px.y()) > 3:
-                # QGIS Poly-Bezier: the press point is the anchor, the drag vector is the handle
-                dx = point.x() - press.x()
-                dy = point.y() - press.y()
-                point = press
-                handle = (dx, dy)
-        self.nodes.append(Node(point.x(), point.y(), cusp=self._cuspActive(event), trace=trace,
-                               hr=handle, hl=(-handle[0], -handle[1]) if handle else None))
+        self.nodes.append(Node(point.x(), point.y(), cusp=self._cuspActive(event), trace=trace))
         self.lastClickPixel = pixel
         self.cursorPoint = point
         self.cursorTrace = None
-        self._dragPreview = None
         self.startCapturing()
         self.refreshPreview()
         if len(self.nodes) > 2:
@@ -771,16 +750,6 @@ class CurveSelectorTool(QgsMapToolCapture):
             self.cursorPoint = point
             self.render()
             return
-        if (self.algorithm() == "bezier" and getattr(self, "_pressPoint", None) is not None
-                and (event.buttons() & Qt.MouseButton.LeftButton) and self.nodes):
-            # QGIS poly-Bezier: dragging away from the pressed anchor stretches its symmetric
-            # handles; show the curve following the mouse before the button is released.
-            dx = point.x() - self._pressPoint.x()
-            dy = point.y() - self._pressPoint.y()
-            if abs(dx) > 1e-9 or abs(dy) > 1e-9:
-                self._dragPreview = (self._pressPoint, (dx, dy))
-                self.render()
-                return
         last = self.nodes[-1]
         self.cursorTrace = self._tracePath(QgsPointXY(last.x, last.y), point, event, False)
         self.cursorPoint = point
@@ -1012,17 +981,6 @@ class CurveSelectorTool(QgsMapToolCapture):
         self.tempRubberBand.reset(geometry_type)
         self.pointsBand.reset(Qgis.GeometryType.Point)
         self.applyStyle(render=False)
-        drag = getattr(self, "_dragPreview", None)
-        if drag is not None and self.nodes:
-            press, handle = drag
-            node = Node(press.x(), press.y(), hr=handle, hl=(-handle[0], -handle[1]))
-            segs = self._segments(list(self.nodes) + [node])
-            preview = join(segs)
-            if polygon and preview:
-                preview = preview + [self.nodes[0].xy()]
-            self._setPoints(self.tempRubberBand, preview, geometry_type)
-            self._syncMarkers()
-            return
         n = len(self.nodes)
         if n and self.closing:
             # closed shape being adjusted: everything in the solid rubber band

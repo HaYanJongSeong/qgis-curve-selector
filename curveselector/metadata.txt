@@ -15,9 +15,9 @@ version=1.0.0
 author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
 email=kjs4075@live.com
 
-about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), Poly-Bézier (click-drag symmetric handles, QGIS style) and NURBS (QGIS-style control points, clamped uniform knots, de Boor sampling).
+about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs: start / through / end, same click rhythm as QGIS Digitize with Curve) and NURBS (QGIS-style control points, clamped uniform knots, de Boor sampling).
     Features:
-    - three curve algorithms: Catmull-Rom, Bézier and NURBS (chosen in the settings dialog)
+    - three curve algorithms: Catmull-Rom, Bézier and NURBS (chosen in the toolbar selector)
     - curved and straight segments in the same shape, live preview while drawing
     - smooth closing of polygons (requires snapping and self-snapping)
     - snapping and tracing support, avoid intersections respected

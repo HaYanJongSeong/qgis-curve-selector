@@ -539,27 +539,49 @@ def _is_break(nodes, i):
     return i + 1 < len(nodes) and bool(nodes[i + 1].trace)
 
 
+def _bezier_arc_half(P0, P1, P2, samples):
+    """
+    Quadratic Bezier whose control point is chosen so the curve passes through the clicked
+    "through" point P1 at t = 0.5 (start / through / end = QGIS "Digitize with Curve" 3-point
+    arc style, but as a Bezier):
+        B(t) = (1-t)^2 P0 + 2(1-t)t C + t^2 P2,  C = 2*P1 - (P0 + P2) / 2
+    Returns (first_half, second_half): the arc from P0 to P1 and from P1 to P2.
+    """
+    P0 = np.asarray(P0, dtype=float)
+    P1 = np.asarray(P1, dtype=float)
+    P2 = np.asarray(P2, dtype=float)
+    C = 2.0 * P1 - 0.5 * (P0 + P2)
+    n = max(2, int(samples))
+    ts = np.linspace(0.0, 1.0, n * 2 - 1)
+    pts = ((1 - ts) ** 2)[:, None] * P0 + (2 * (1 - ts) * ts)[:, None] * C + (ts ** 2)[:, None] * P2
+    first = pts[:n].copy()
+    second = pts[n - 1:].copy()
+    first[0] = P0
+    first[-1] = P1
+    second[0] = P1
+    second[-1] = P2
+    return first, second
+
+
 def _bezier_run_nodes(run_nodes, samples):
     """
-    QGIS Poly-Bezier segments: one cubic Bezier per pair of anchors, with the handles carried by
-    the nodes themselves (node.hr = right handle offset, node.hl = left handle offset).
-    A node without a handle has retracted handles -> the segment is a straight line (QGIS default
-    until the anchor is dragged).
+    Click-only Bezier chain, 3-point arc style (QGIS "Digitize with Curve"): three consecutive
+    clicks are start / a point the curve must pass through / end. After the first arc each new
+    arc reuses the previous end point and needs two more clicks (through, end). An incomplete
+    tail (only one point left) is joined with a straight segment.
     """
     segs = []
-    nodes_n = max(2, int(samples))
-    for a, b in zip(run_nodes, run_nodes[1:]):
-        P0 = np.array((a.x, a.y), dtype=float)
-        P3 = np.array((b.x, b.y), dtype=float)
-        hr = getattr(a, "hr", None) or (0.0, 0.0)
-        hl = getattr(b, "hl", None) or (0.0, 0.0)
-        hr = np.array(hr, dtype=float)
-        hl = np.array(hl, dtype=float)
-        if not hr.any() and not hl.any():
-            # retracted handles: QGIS poly-Bezier draws a straight segment
-            segs.append(np.array([P0, P3], dtype=float))
-            continue
-        segs.append(cubicBezier(P0, P0 + hr, P3 + hl, P3, nodes_n))
+    n = len(run_nodes)
+    i = 0
+    while i + 2 < n:
+        a, b, c = run_nodes[i], run_nodes[i + 1], run_nodes[i + 2]
+        h1, h2 = _bezier_arc_half((a.x, a.y), (b.x, b.y), (c.x, c.y), samples)
+        segs.append(h1)
+        segs.append(h2)
+        i += 2
+    if i + 1 < n:
+        a, b = run_nodes[i], run_nodes[i + 1]
+        segs.append(np.array([[a.x, a.y], [b.x, b.y]], dtype=float))
     return segs
 
 
