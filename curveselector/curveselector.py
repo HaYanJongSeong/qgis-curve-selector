@@ -1213,7 +1213,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                 blockers.append((other, feature.id(), g, g.boundingBox()))
         return blockers
 
-    def _avoidIntersections(self, geometry, layer, ignore_fid=None, blockers=None):
+    def _avoidIntersections(self, geometry, layer, ignore_fid=None, blockers=None, clip=None):
         """Remove from a polygon the parts overlapping the "avoid intersections" layers."""
         if geometry.type() != Qgis.GeometryType.Polygon:
             return geometry
@@ -1224,6 +1224,8 @@ class CurveSelectorTool(QgsMapToolCapture):
             if other is layer and fid == ignore_fid:
                 continue
             if not gbox.intersects(box):
+                continue
+            if clip is not None and not (g.overlaps(clip) or g.contains(clip)):
                 continue
             # Only cut a real area overlap. `intersects` is also true when a neighbour merely
             # touches the boundary (shared edge): the difference then costs a full GEOS run and
@@ -1578,13 +1580,15 @@ class CurveSelectorTool(QgsMapToolCapture):
                 else:
                     continue
             if polygon_layer and not loop_used:
-                # Query the avoid-intersection blockers for this (small) reshaped geometry only: the
-                # union bbox of all candidates can cover huge neighbours (a 4.6 km2 parcel) and pull
-                # in hundreds of unrelated features.
-                block = self._avoidBlockers(layer, geometry.boundingBox())
-                geometry = self._avoidIntersections(geometry, layer, feature.id(), block)
-                if geometry.isEmpty():
-                    continue
+                # Only the gained area can newly collide with an avoid-intersection blocker: a
+                # shrinking reshape has nothing new to cut, and querying blockers for the full
+                # reshaped geometry pulled in thousands of features on dense layers.
+                gained = geometry.difference(old_geometry)
+                if not gained.isEmpty() and gained.area() > 0:
+                    block = self._avoidBlockers(layer, gained.boundingBox())
+                    geometry = self._avoidIntersections(geometry, layer, feature.id(), block, clip=gained)
+                    if geometry.isEmpty():
+                        continue
             geometry = self._coerce(geometry, layer)
             if geometry is not None and layer.changeGeometry(feature.id(), geometry):
                 reshaped += 1
