@@ -50,6 +50,54 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 
 알고리즘은 공개된 수학적 방법(아이디어·수식)이며 구현 코드는 독자 작성(복사 아님)입니다. 플러그인 코드 전체는 GNU GPL v2 or later. Fork 원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector 수정 — Copyright (C) 2026 Seong (HaYanJongSeong). 참고한 QGIS 소스·문서(GPL-2.0-or-later)는 동작 정합 목적으로 관찰했고 복사 코드는 없습니다. 상세 내용은 [CREDITS.md](CREDITS.md).
 
+## 곡선 알고리즘 GIF 미리보기 (Curve algorithm previews)
+
+11개 알고리즘이 곡선을 그리는 모습을 GIF 애니메이션으로 보여 줍니다. 플러그인 안내 창(**?**)에서도 같은 미리보기를 볼 수 있으며, 출처는 [CREDITS.md](CREDITS.md)를 참고하세요.
+
+![Catmull-Rom (catmull-rom)](curveselector/animations/catmull-rom.gif)
+
+**Catmull-Rom** — 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값). (Centripetal Catmull-Rom spline passing through the clicked points; default.)
+
+![Bézier (bezier)](curveselector/animations/bezier.gif)
+
+**Bézier** — 시작·통과점·끝 3점을 지나는 2차 Bézier 호. (Quadratic Bézier arc through 3 clicks: start, through point, end.)
+
+![NURBS (nurbs)](curveselector/animations/nurbs.gif)
+
+**NURBS** — 클릭한 점을 제어점으로 쓰는 3차 NURBS(clamped 균일 knot). (Degree-3 NURBS with clicked points as control points, clamped uniform knots.)
+
+![Akima (akima)](curveselector/animations/akima.gif)
+
+**Akima** — 국소 기울기들을 가중평균한 접선으로 점을 지나는 3차 스플라인. (Local Akima cubic spline passing through the points.)
+
+![3-point arc (arc3)](curveselector/animations/arc3.gif)
+
+**3-point arc** — 시작·통과·끝 3점을 지나는 외접원 원호, 일직선이면 선분. (Circular arc through 3 clicks: start, through point, end; straight if collinear.)
+
+![Chaikin (chaikin)](curveselector/animations/chaikin.gif)
+
+**Chaikin** — 모서리를 잘라 곡선으로 만드는 corner-cutting 세분화(근사). (Chaikin corner-cutting subdivision, approximating; end points fixed.)
+
+![TCB (tcb)](curveselector/animations/tcb.gif)
+
+**TCB** — tension·bias·continuity로 조절하는 Kochanek-Bartels 스플라인. (Kochanek-Bartels spline; tension from the plugin, bias = continuity = 0.)
+
+![PCHIP (pchip)](curveselector/animations/pchip.gif)
+
+**PCHIP (Monotone)** — 극값에서 접선이 0이 되는 단조 보존 3차 스플라인. (Fritsch-Carlson monotone cubic interpolation; passes through the points.)
+
+![Natural cubic (natural)](curveselector/animations/natural.gif)
+
+**Natural cubic** — 양 끝 2차 도함수가 0인 전 구간 C2 곡선. (Natural cubic spline, C2 everywhere with zero end second derivatives.)
+
+![B-spline (bspline)](curveselector/animations/bspline.gif)
+
+**B-spline** — 균일 3차 B-spline(근사), 양끝은 제어점 반복으로 고정. (Uniform cubic B-spline, approximating; end points clamped by duplicated control points.)
+
+![Clothoid (clothoid)](curveselector/animations/clothoid.gif)
+
+**Clothoid** — 곡률이 호 길이에 비례하는 완화곡선(Euler spiral). (Euler spiral / clothoid; curvature proportional to arc length.)
+
 ## 기능
 
 - 곡선과 직선을 한 도형 안에서 섞어 그리고, 그리는 동안 미리보기 표시
@@ -138,6 +186,54 @@ Pick the curve algorithm in the settings dialog (shortcut `P`):
 - **Clothoid** — Euler/Cornu spiral (curvature proportional to arc length), Fresnel integral — from road alignment transition curves
 
 All algorithms are published mathematical methods (ideas/formulas); CurveSelector's implementation code is original and not copied. The plugin code as a whole is GNU GPL v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GPL-2.0-or-later; CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). Referenced QGIS sources/docs (GPL-2.0-or-later) were observed for behavior compatibility only; no code was copied. See [CREDITS.md](CREDITS.md) for details.
+
+### Curve algorithm previews
+
+Animated previews of the 11 curve algorithms (the same GIFs shown in the **?** help dialog). Sources: [CREDITS.md](CREDITS.md).
+
+![Catmull-Rom (catmull-rom)](curveselector/animations/catmull-rom.gif)
+
+**Catmull-Rom** — centripetal Catmull-Rom spline through the clicked points (default).
+
+![Bézier (bezier)](curveselector/animations/bezier.gif)
+
+**Bézier** — quadratic Bézier arc through 3 clicks: start, through point, end.
+
+![NURBS (nurbs)](curveselector/animations/nurbs.gif)
+
+**NURBS** — clicked points are degree-3 control points with clamped uniform knots.
+
+![Akima (akima)](curveselector/animations/akima.gif)
+
+**Akima** — local cubic spline with weighted-average tangent slopes, through the points.
+
+![3-point arc (arc3)](curveselector/animations/arc3.gif)
+
+**3-point arc** — circular arc through 3 clicks: start, through point, end.
+
+![Chaikin (chaikin)](curveselector/animations/chaikin.gif)
+
+**Chaikin** — corner-cutting subdivision (approximating), end points fixed.
+
+![TCB (tcb)](curveselector/animations/tcb.gif)
+
+**TCB** — Kochanek-Bartels spline; tension from the plugin, bias = continuity = 0.
+
+![PCHIP (pchip)](curveselector/animations/pchip.gif)
+
+**PCHIP (Monotone)** — Fritsch-Carlson monotone cubic interpolation, through the points.
+
+![Natural cubic (natural)](curveselector/animations/natural.gif)
+
+**Natural cubic** — natural cubic spline, C2 with zero second derivatives at both ends.
+
+![B-spline (bspline)](curveselector/animations/bspline.gif)
+
+**B-spline** — uniform cubic B-spline (approximating), end points clamped.
+
+![Clothoid (clothoid)](curveselector/animations/clothoid.gif)
+
+**Clothoid** — Euler spiral, curvature proportional to arc length.
 
 The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.
 
