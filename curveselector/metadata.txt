@@ -1,0 +1,66 @@
+# This file contains metadata for your plugin.
+
+# This file should be included when you package your plugin.
+
+# Mandatory items:
+
+[general]
+name=CurveSelector
+qgisMinimumVersion=3.30
+qgisMaximumVersion=4.99
+# QGIS 4 / Qt6 compatible (flag used by the QGIS 3.x Qt6 builds, kept for them)
+supportsQt6=True
+description=Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS)
+version=1.0.0
+author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
+email=kjs4075@live.com
+
+about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), cubic Bézier (Catmull-Rom tangents) and NURBS (interpolating B-spline, de Boor sampling).
+    Features:
+    - three curve algorithms: Catmull-Rom, Bézier and NURBS (chosen in the settings dialog)
+    - curved and straight segments in the same shape, live preview while drawing
+    - smooth closing of polygons (requires snapping and self-snapping)
+    - snapping and tracing support, avoid intersections respected
+    - topological editing, topological reshape transfer, reshape/split improvements from the fork
+    - add ring, fill ring, reshape and split features with the same curves
+    - points at a regular spacing along a curve (point layers)
+    - regular vertex density (maximum distance between vertices), adjustable tension
+    - customizable keyboard shortcuts, line style and colours
+    Compatible with QGIS 3.30+ and QGIS 4. No new external dependency.
+
+tracker=https://github.com/HaYanJongSeong/qgis-curve-selector/issues
+repository=https://github.com/HaYanJongSeong/qgis-curve-selector
+# End of mandatory metadata
+
+# Recommended items:
+
+hasProcessingProvider=no
+license=GPL-2.0-or-later
+changelog=
+    1.0.0 - Initial CurveSelector release, based on Catmull-Digitize 1.1
+        - Renamed plugin to CurveSelector (new settings group curveselector/...)
+        - Added curve algorithm selection: Catmull-Rom, Bézier, NURBS
+        - Kept fork patches: topological editing, avoid-blockers cache, topological reshape transfer, loop-union reshape
+        - All original shortcuts and actions unchanged (D, H, F, R, O, N, P)
+# Tags are comma separated with spaces allowed
+tags=digitizing, editing, curve, spline, catmull-rom, bezier, nurbs, polygon, line, archaeology, drawing
+
+homepage=https://github.com/HaYanJongSeong/qgis-curve-selector
+category=Vector
+icon=icons/plugin_icon.svg
+# experimental flag
+experimental=False
+
+# deprecated flag (applies to the whole plugin, not just a single version)
+deprecated=False
+
+# Since QGIS 3.8, a comma separated list of plugins to be installed
+# (or upgraded) can be specified.
+# Check the documentation for more information.
+# plugin_dependencies=
+
+# Category of the plugin: Raster, Vector, Database or Web
+
+# If the plugin can run on QGIS Server.
+server=False
+

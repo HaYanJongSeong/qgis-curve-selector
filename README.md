@@ -1,0 +1,103 @@
+# CurveSelector
+
+QGIS 플러그인입니다. 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리고, 설정에서 고른 곡선 알고리즘(Catmull-Rom · Bézier · NURBS)으로 그립니다.
+
+[설치 ZIP](https://github.com/HaYanJongSeong/qgis-curve-selector/releases/latest) · [변경 이력](CHANGELOG.md) · [오류 제보](https://github.com/HaYanJongSeong/qgis-curve-selector/issues) · [English](#english)
+
+## 개요
+
+CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 한 도구로 섞어 그리는 플러그인입니다. 클릭한 점을 그대로 지나가는 곡선을 만들고 설정에서 Catmull-Rom, Bézier, NURBS 가운데 곡선 알고리즘을 고릅니다. 설정을 바꾸면 같은 단축키(D 자유 그리기, H 구멍 추가, F 구멍 채우기, R 리셰이프, O 분할, N 곡선 위 점 배치)를 눌렀을 때 고른 알고리즘으로 바로 그리기가 시작됩니다.
+
+원래 Catmull-Digitize(Sébastien Poudroux / Kheper 3D)를 바탕으로 만든 포크입니다. 위상 편집, 리셰이프 면적 자동 이관, 안쪽에서 시작하는 리셰이프, GeometryCollection 정리, avoid-intersections 성능 개선 같은 수정이 들어 있습니다. QGIS 3.30 이상과 QGIS 4에서 동작하며, 새로 설치해야 할 외부 라이브러리는 없습니다.
+
+## 곡선 알고리즘
+
+설정 대화상자(단축키 `P`)의 **Interpolation** 그룹에서 고릅니다. 고른 값은 저장되고, 다음에 도구를 켤 때 그대로 쓰입니다.
+
+| 알고리즘 | 특징 |
+|---|---|
+| Catmull-Rom | 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값, 원래 엔진) |
+| Bézier | 클릭한 점을 지나는 3차 Bézier 조각 연결. 제어점은 Catmull-Rom 접선에서 계산 |
+| NURBS | 가중치 1인 보간 B-스플라인. 열린 도형은 clamped 균일 knot, 닫힌 링은 주기적 균일 knot + de Boor 샘플링 |
+
+## 기능
+
+- 곡선과 직선을 한 도형 안에서 섞어 그리고, 그리는 동안 미리보기 표시
+- <kbd>Ctrl</kbd>을 누르고 찍으면 뾰족한 모서리(cusp) 노드
+- 스냅·트레이싱 지원, avoid intersections 설정 반영
+- 위상 편집: 편집 중인 레이어와 다른 편집 가능 레이어에 꼭짓점 전파
+- 위상 리셰이프: 리셰이프로 깎인 면은 경계가 닿은 같은 레이어 이웃에 자동으로 넘어감(면적 겹침 → 공유 경계 길이 → 피처 면적 순)
+- 선의 양 끝이 폴리곤 안에 있어도 리셰이프 가능(선을 링으로 닫아 합집합)
+- 폴리곤 레이어 결과에서 선 조각(GeometryCollection)을 걷어내고 저장 가능한 MultiPolygon으로 정리
+- 구멍 추가, 구멍 채우기, 리셰이프, 분할 — 모두 같은 곡선 사용
+- 곡선 위에 일정 간격으로 점 배치(포인트 레이어)
+- 꼭짓점 최대 간격(밀도)과 장력(tension) 조절
+- 단축키·선 스타일·색 지정
+- 프랑스어/영어 인터페이스와 도움말
+
+## 설치
+
+1. Releases에서 `CurveSelector-1.0.0.zip`을 받습니다. GitHub가 자동으로 만드는 Source code ZIP은 설치 파일이 아닙니다.
+2. QGIS의 **플러그인 → 플러그인 관리 및 설치 → ZIP 파일에서 설치**에서 고릅니다.
+3. QGIS를 다시 시작합니다.
+
+## 단축키
+
+| 키 | 동작 |
+|---|---|
+| D | 자유 그리기 |
+| H | 구멍(ring) 추가 |
+| F | 구멍 채우기(fill ring) |
+| R | 리셰이프 |
+| O | 피처 분할 |
+| N | 곡선 위 점 배치 |
+| P | 설정 |
+
+단축키는 설정에서 바꿀 수 있습니다.
+
+## 개발
+
+```bash
+python3 tests/test_curves.py        # 오프라인 테스트 23건 (QGIS 불필요)
+python3 make_release.py --no-doc    # dist/CurveSelector-1.0.0.zip
+```
+
+QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)에서 기하 로직을 시험했고, Windows 성워크의 QGIS 4.5 개발판에서 실사용 검증했습니다. QGIS 3.30~3.x와 macOS는 시험하지 않았습니다.
+
+## 라이선스
+
+원저작자 Copyright (C) 2026 Sébastien Poudroux / Kheper 3D. CurveSelector 수정 부분은 Seong(HaYanJongSeong). GNU General Public License v2 이상([LICENSE](LICENSE)).
+
+---
+
+## English
+
+CurveSelector is a QGIS plugin to digitize lines and polygons mixing **smooth curves and straight lines with a single tool**. Curves pass through every clicked point; hold <kbd>Ctrl</kbd> while clicking to place a cusp node (sharp corner).
+
+Pick the curve algorithm in the settings dialog (shortcut `P`):
+
+- **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
+- **Bézier**: cubic Bézier chain through the nodes; control points derived from Catmull-Rom tangents
+- **NURBS**: interpolating B-spline with unit weights, clamped uniform knot vector (open) or periodic uniform knot vector (closed rings), de Boor sampling
+
+The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` add a ring, `F` fill a ring, `R` reshape, `O` split, `N` points along the curve, `P` settings. All shortcuts are unchanged from Catmull-Digitize and can be remapped in the settings.
+
+Fork of Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D). Added in this fork:
+
+- topological editing: new vertices are propagated to every editable spatial layer (`addTopologicalPoints`), like the native digitizing tools; split topology points also cross layers
+- topological reshape: the area cut off by a reshape is merged into the adjacent polygon of the same layer that overlaps/abuts it the most (largest overlap area, then shared boundary length, then own area); gained area is subtracted from that neighbour. Only the reshaped feature itself is excluded from candidates; polygons that merely cover the strip (index/overlay layers) are ignored
+- reshape lines that start and end inside a polygon work too (line closed into a ring and unioned)
+- results of union/difference/makeValid are reduced to their polygonal part, so a `GEOMETRYCOLLECTION` can never reach a `MultiPolygon` column
+- avoid-intersection features are fetched once per operation (cached by bbox) instead of once per candidate feature
+- topological points use the clicked nodes, not the sampled spline vertices (large layers stay fast)
+
+Install the release ZIP through **Plugins → Manage and Install Plugins → Install from ZIP**. Requires QGIS 3.30+ and works on QGIS 4 (Qt5/Qt6). No new external dependency (numpy comes with QGIS and was already used by the original engine).
+
+Tests and packaging:
+
+```bash
+python3 tests/test_curves.py        # 23 offline tests, no QGIS needed
+python3 make_release.py --no-doc    # -> dist/CurveSelector-1.0.0.zip
+```
+
+License: GNU General Public License v2 or later. Copyright (C) 2026 Sébastien Poudroux / Kheper 3D; CurveSelector modifications by Seong (HaYanJongSeong).

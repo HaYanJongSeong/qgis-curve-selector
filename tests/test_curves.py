@@ -1,0 +1,266 @@
+# -*- coding: utf-8 -*-
+"""Offline tests for the CurveSelector curve engine (no QGIS needed).
+
+Run with: python3 tests/test_curves.py
+Requires only Python 3 and numpy (bundled with QGIS, used by the original engine).
+"""
+import importlib.util
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SPLINE_PATH = os.path.join(os.path.dirname(HERE), "curveselector", "spline.py")
+
+spec = importlib.util.spec_from_file_location("curveselector_spline", SPLINE_PATH)
+spline = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(spline)
+
+
+def polyline_area(points):
+    """Absolute area enclosed by a closed list of (x, y) points."""
+    area = 0.0
+    n = len(points)
+    for i in range(n):
+        x1, y1 = points[i]
+        x2, y2 = points[(i + 1) % n]
+        area += x1 * y2 - x2 * y1
+    return abs(area) / 2.0
+
+
+def max_spacing(points):
+    return max((math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1])
+                for i in range(len(points) - 1)), default=0.0)
+
+
+class TestCommonContract(unittest.TestCase):
+    PTS = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0)]
+
+    def test_algorithms_listed(self):
+        self.assertEqual(spline.ALGORITHMS, ("catmull-rom", "bezier", "nurbs"))
+        self.assertEqual(spline.DEFAULT_ALGORITHM, "catmull-rom")
+
+    def test_normalize_algorithm(self):
+        self.assertEqual(spline.normalize_algorithm(None), "catmull-rom")
+        self.assertEqual(spline.normalize_algorithm("catmull_rom"), "catmull-rom")
+        self.assertEqual(spline.normalize_algorithm("Bézier"), "bezier")
+        self.assertEqual(spline.normalize_algorithm("NURBS"), "nurbs")
+        with self.assertRaises(ValueError):
+            spline.normalize_algorithm("nope")
+
+    def test_default_matches_catmull_rom(self):
+        for closed in (False, True):
+            a = spline.interpolate_run(self.PTS, 0.5, 12, closed=closed)
+            b = spline.interpolate_run(self.PTS, 0.5, 12, closed=closed, algorithm="catmull-rom")
+            self.assertEqual(len(a), len(b))
+            for sa, sb in zip(a, b):
+                np.testing.assert_allclose(sa, sb)
+
+    def test_segments_signature_and_nodes(self):
+        nodes = [spline.Node(x, y) for x, y in self.PTS]
+        for alg in spline.ALGORITHMS:
+            segs = spline.segments(nodes, 0.5, 12, algorithm=alg)
+            self.assertEqual(len(segs), len(self.PTS) - 1, alg)
+            for seg in segs:
+                self.assertEqual(len(seg), 12, alg)
+                self.assertTrue(np.all(np.isfinite(seg)), alg)
+            joined = spline.join(segs)
+            self.assertEqual(joined[0], self.PTS[0], alg)
+            self.assertEqual(joined[-1], self.PTS[-1], alg)
+            for p in self.PTS:
+                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                self.assertLess(dist, 1e-6, (alg, p, dist))
+
+    def test_two_points_straight(self):
+        for alg in spline.ALGORITHMS:
+            segs = spline.segments([spline.Node(0, 0), spline.Node(5, 5)], 0.5, 10, algorithm=alg)
+            self.assertEqual(len(segs), 1, alg)
+            self.assertEqual(len(segs[0]), 2, alg)
+            np.testing.assert_allclose(segs[0], [[0, 0], [5, 5]])
+
+    def test_trace_segment_kept(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 0, trace=[(0, 0), (5, 2), (10, 0)]),
+                 spline.Node(20, 0)]
+        for alg in spline.ALGORITHMS:
+            segs = spline.segments(nodes, 0.5, 10, algorithm=alg)
+            self.assertEqual(len(segs), 2, alg)
+            np.testing.assert_allclose(segs[0], [[0, 0], [5, 2], [10, 0]])
+            self.assertEqual(len(segs[1]), 2, alg)
+            np.testing.assert_allclose(segs[1], [[10, 0], [20, 0]])
+
+    def test_cusp_breaks_run(self):
+        nodes = [spline.Node(0, 0), spline.Node(10, 5), spline.Node(20, 0, cusp=True),
+                 spline.Node(30, 5)]
+        for alg in spline.ALGORITHMS:
+            segs = spline.segments(nodes, 0.5, 12, algorithm=alg)
+            self.assertEqual(len(segs), 3, alg)
+            # the segment ending at the cusp node and the next one meet exactly at the cusp
+            self.assertTrue(np.allclose(segs[1][-1], [20, 0]), alg)
+            self.assertTrue(np.allclose(segs[2][0], [20, 0]), alg)
+
+    def test_closed_ring(self):
+        ring = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        nodes = [spline.Node(x, y) for x, y in ring]
+        for alg in spline.ALGORITHMS:
+            segs = spline.segments(nodes, 0.5, 12, closed=True, algorithm=alg)
+            self.assertEqual(len(segs), 4, alg)
+            joined = spline.join(segs)
+            self.assertGreater(polyline_area(joined), 80.0, alg)
+            for p in ring:
+                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                self.assertLess(dist, 1e-6, (alg, p, dist))
+
+    def test_regular_density_max_spacing(self):
+        for alg in spline.ALGORITHMS:
+            segs = spline.interpolate_run(self.PTS, 0.5, 12, max_spacing=1.0, algorithm=alg)
+            joined = spline.join(segs)
+            self.assertLessEqual(max_spacing(joined), 1.0, alg)
+            self.assertGreater(len(joined), 30, alg)
+
+    def test_duplicate_points_do_not_produce_nan(self):
+        pts = [(0, 0), (10, 0), (10, 0), (20, 10)]
+        for alg in spline.ALGORITHMS:
+            segs = spline.interpolate_run(pts, 0.5, 10, algorithm=alg)
+            for seg in segs:
+                self.assertTrue(np.all(np.isfinite(seg)), alg)
+
+    def test_join_and_sample_along(self):
+        segs = [np.array([[0.0, 0.0], [5.0, 0.0]]), np.array([[5.0, 0.0], [10.0, 0.0]])]
+        joined = spline.join(segs)
+        self.assertEqual(joined, [(0.0, 0.0), (5.0, 0.0), (10.0, 0.0)])
+        pts = spline.sample_along(joined, 2.5)
+        self.assertEqual(len(pts), 5)
+        self.assertEqual(pts[0], (0.0, 0.0))
+        self.assertEqual(pts[-1], (10.0, 0.0))
+        closed_pts = spline.sample_along([(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)], 10.0, closed=True)
+        self.assertEqual(len(closed_pts), 4)
+
+
+class TestBezier(unittest.TestCase):
+    PTS = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0), (40.0, 0.0)]
+
+    def test_passes_through_nodes_and_is_cubic(self):
+        segs = spline.interpolate_run(self.PTS, 0.5, 17, algorithm="bezier")
+        self.assertEqual(len(segs), len(self.PTS) - 1)
+        for seg in segs:
+            self.assertEqual(len(seg), 17)
+        joined = spline.join(segs)
+        for p in self.PTS:
+            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+            self.assertLess(dist, 1e-6, p)
+
+    def test_tangent_continuity_at_smooth_node(self):
+        segs = spline.interpolate_run(self.PTS, 0.5, 60, algorithm="bezier")
+        for i in range(1, len(segs)):
+            t_in = segs[i - 1][-1] - segs[i - 1][-2]
+            t_out = segs[i][1] - segs[i][0]
+            n_in = np.linalg.norm(t_in)
+            n_out = np.linalg.norm(t_out)
+            if n_in > 0 and n_out > 0:
+                cosine = float(np.dot(t_in, t_out) / (n_in * n_out))
+                self.assertGreater(cosine, 0.995, i)
+            # continuous position at the joint
+            np.testing.assert_allclose(segs[i - 1][-1], segs[i][0], atol=1e-12)
+
+    def test_bezier_segment_control_points_from_cr_tangents(self):
+        P0, P1, P2, P3 = [np.array(p, float) for p in [(0, 0), (1, 1), (2, 0), (3, 1)]]
+        seg = spline.bezierSegment(P0, P1, P2, P3, 0.0, 100)
+        np.testing.assert_allclose(seg[0], P1)
+        np.testing.assert_allclose(seg[-1], P2)
+        # uniform Catmull-Rom tangent: C1 = P1 + (P2 - P0) / 6
+        expected_c1 = P1 + (P2 - P0) / 6.0
+        expected_c2 = P2 - (P3 - P1) / 6.0
+        mid = spline.cubicBezier(P1, expected_c1, expected_c2, P2, 100)
+        np.testing.assert_allclose(seg, mid, atol=1e-9)
+
+    def test_closed_bezier_ring(self):
+        ring = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        segs = spline.interpolate_run(ring, 0.5, 15, closed=True, algorithm="bezier")
+        self.assertEqual(len(segs), 4)
+        joined = spline.join(segs)
+        self.assertGreater(polyline_area(joined), 80.0)
+
+
+class TestNurbs(unittest.TestCase):
+    PTS = [(0.0, 0.0), (10.0, 5.0), (20.0, 0.0), (30.0, 8.0), (40.0, 0.0), (50.0, 5.0)]
+
+    def test_open_interpolation(self):
+        for n in range(3, len(self.PTS) + 1):
+            pts = self.PTS[:n]
+            segs = spline.interpolate_run(pts, 0.5, 19, algorithm="nurbs")
+            self.assertEqual(len(segs), n - 1, n)
+            for seg in segs:
+                self.assertEqual(len(seg), 19, n)
+                self.assertTrue(np.all(np.isfinite(seg)), n)
+            joined = spline.join(segs)
+            for p in pts:
+                dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+                self.assertLess(dist, 1e-7, (n, p, dist))
+            self.assertTrue(np.allclose(joined[0], pts[0]), n)
+            self.assertTrue(np.allclose(joined[-1], pts[-1]), n)
+
+    def test_closed_periodic_ring(self):
+        ring = [(0, 0), (10, 0), (10, 10), (0, 10), (-5, 5)]
+        segs = spline.interpolate_run(ring, 0.5, 16, closed=True, algorithm="nurbs")
+        self.assertEqual(len(segs), len(ring))
+        for seg in segs:
+            self.assertEqual(len(seg), 16)
+            self.assertTrue(np.all(np.isfinite(seg)))
+        joined = spline.join(segs)
+        for p in ring:
+            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+            self.assertLess(dist, 1e-7, (p, dist))
+        self.assertGreater(polyline_area(joined), 150.0)
+
+    def test_closed_ring_three_points(self):
+        ring = [(0, 0), (10, 0), (5, 8)]
+        segs = spline.interpolate_run(ring, 0.5, 12, closed=True, algorithm="nurbs")
+        self.assertEqual(len(segs), 3)
+        joined = spline.join(segs)
+        self.assertGreater(polyline_area(joined), 20.0)
+        for p in ring:
+            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+            self.assertLess(dist, 1e-6)
+
+    def test_nurbs_max_spacing(self):
+        segs = spline.interpolate_run(self.PTS, 0.5, 8, max_spacing=1.0, algorithm="nurbs")
+        joined = spline.join(segs)
+        self.assertLessEqual(max_spacing(joined), 1.0)
+
+    def test_cusp_ring_rotates_with_breaks(self):
+        ring = [(0, 0), (10, 0), (10, 10), (0, 10)]
+        nodes = [spline.Node(x, y) for x, y in ring]
+        nodes[2].cusp = True
+        segs = spline.segments(nodes, 0.5, 12, closed=True, algorithm="nurbs")
+        self.assertEqual(len(segs), 4)
+        joined = spline.join(segs)
+        self.assertGreater(polyline_area(joined), 80.0)
+        for p in ring:
+            dist = min(math.hypot(x - p[0], y - p[1]) for x, y in joined)
+            self.assertLess(dist, 1e-6, (p, dist))
+
+
+class TestCatmullRom(unittest.TestCase):
+    def test_catmull_rom_segment_endpoints_and_finite(self):
+        P0, P1, P2, P3 = (0, 0), (1, 2), (3, 1), (4, 4)
+        seg = spline.catmullRomSpline(P0, P1, P2, P3, 0.5, 20)
+        np.testing.assert_allclose(seg[0], P1)
+        np.testing.assert_allclose(seg[-1], P2)
+        self.assertTrue(np.all(np.isfinite(seg)))
+
+    def test_catmull_rom_coincident_points_linear(self):
+        seg = spline.catmullRomSpline((1, 1), (1, 1), (1, 1), (1, 1), 0.5, 5)
+        self.assertTrue(np.all(np.isfinite(seg)))
+
+    def test_catmull_rom_max_spacing(self):
+        pts = [(0, 0), (10, 5), (20, 0)]
+        segs = spline.interpolate_run(pts, 0.5, 12, max_spacing=2.0, algorithm="catmull-rom")
+        joined = spline.join(segs)
+        self.assertLessEqual(max_spacing(joined), 2.0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
