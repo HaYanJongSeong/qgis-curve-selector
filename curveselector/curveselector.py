@@ -918,8 +918,7 @@ class CurveSelectorTool(QgsMapToolCapture):
     def finish(self, closeSmooth=False):
         """
         Right click: build the geometry and apply the method.
-        As in the original behaviour, the shape stops at the penultimate clicked node: the last
-        click only gives the direction of the end of the curve (unless it is a cusp node).
+        The solid shape ends at the last clicked node (every clicked segment is drawn solid).
         """
         points = self._solidPoints()
         closed = self.closing or self.isPolygonCapture()
@@ -943,14 +942,13 @@ class CurveSelectorTool(QgsMapToolCapture):
     def _finalCount(nodes):
         """
         Number of segments that no longer depend on the next click (drawn in solid line):
-        with Catmull-Rom the segment ending at the last node still depends on the next one,
-        except when this last node breaks the curve (cusp or traced segment).
+        every segment up to the last clicked node is solid as soon as the node is clicked (like the
+        native QGIS tools); only the preview from the last node to the cursor stays dotted.
         """
         n = len(nodes)
         if n < 2:
             return 0
-        last = nodes[-1]
-        return n - 1 if (last.cusp or last.trace) else n - 2
+        return n - 1
 
     def _solidPoints(self, light=False):
         """Validated part of the shape (map coordinates)."""
@@ -990,8 +988,8 @@ class CurveSelectorTool(QgsMapToolCapture):
             if self.cursorPoint is not None and not self._isSamePoint(self.cursorPoint, nodes[-1]):
                 nodes.append(Node(self.cursorPoint.x(), self.cursorPoint.y(), trace=self.cursorTrace))
             segs = self._segments(nodes)
-            # solid: segments fixed by the clicks (up to the penultimate node);
-            # dotted: the last segment and the one following the cursor
+            # solid: segments up to the last clicked node;
+            # dotted: the preview from the last clicked node to the cursor
             fixed = self._finalCount(self.nodes)
             solid = join(segs[:fixed]) or [self.nodes[0].xy()]
             temp = join(segs[fixed:])
