@@ -57,6 +57,24 @@ CANCEL_OPERATION = "Cancel current operation"
 SHOW_HIDE_VERTICES = "Show-Hide vertices"
 CAPTURE_ONLY = (CANCEL_POINT, CANCEL_OPERATION)
 
+# Visible action labels: the tuples above keep their English identifier used to match the
+# shortcut table of the settings dialog; only the displayed text is bilingual.
+ACTION_LABELS = {
+    "Digitize freely": "자유 그리기 (Digitize freely)",
+    "Add a ring": "구멍 추가 (Add a ring)",
+    "Fill a ring": "구멍 채우기 (Fill a ring)",
+    "Reshape geometry": "리셰이프 (Reshape geometry)",
+    "Split features": "피처 분할 (Split features)",
+    "Points along the curve": "곡선 위 점 배치 (Points along the curve)",
+    "Settings...": "설정... (Settings...)",
+    CUSP_NODE: "뾰족한 노드 만들기 (Create a cusp node)",
+    CANCEL_POINT: "마지막 클릭 점 취소 (Cancel last clicked point)",
+    CANCEL_OPERATION: "현재 작업 취소 (Cancel current operation)",
+    SHOW_HIDE_VERTICES: "꼭짓점 표시/숨기기 (Show-hide vertices)",
+    "Parameters Tab": "매개변수 탭 (Parameters Tab)",
+    "Shortcuts Tab": "단축키 탭 (Shortcuts Tab)",
+}
+
 
 SETTINGS_NAME = "CurveSelector"
 
@@ -182,7 +200,8 @@ class CurveSelector:
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
         main_window = self.iface.mainWindow()
         for attr, object_name, name, icon, shortcut in self.ACTIONS:
-            action = QAction(QIcon(ICONS + icon), "CurveSelector - {}".format(self.tr(name)), main_window)
+            action = QAction(QIcon(ICONS + icon), "CurveSelector - {}".format(
+                self.tr(ACTION_LABELS.get(name, name))), main_window)
             action.setObjectName(object_name)
             self.iface.registerMainWindowAction(action, shortcut)
             setattr(self, attr, action)
@@ -200,8 +219,8 @@ class CurveSelector:
 
         self.helpAction = QAction(QIcon(ICONS + "plugin_icon.svg"), self.tr(u"CurveSelector"), main_window)
         self.helpAction.setObjectName("curveSelectorHelp")
-        self.helpAction.setWhatsThis(self.tr("Help"))
-        self.helpAction.setStatusTip(self.tr("Help"))
+        self.helpAction.setWhatsThis(self.tr("도움말 (Help)"))
+        self.helpAction.setStatusTip(self.tr("도움말 (Help)"))
 
         self.toolButton = QToolButton()
         self.toolButton.setObjectName("CurveSelectorToolButton")
@@ -224,11 +243,12 @@ class CurveSelector:
         self.toolbar.addAction(self.showHideVertices)
         self.toolbar.addAction(self.settings_action)
         # Curve algorithm right in the toolbar so it can be switched on the fly
-        self.algorithmLabel = QLabel(self.tr("Curve:"), self.toolbar)
+        self.algorithmLabel = QLabel(self.tr("곡선 (Curve):"), self.toolbar)
         self.algorithmLabel.setObjectName("CurveSelectorAlgorithmLabel")
         self.algorithmCombo = QComboBox(self.toolbar)
         self.algorithmCombo.setObjectName("CurveSelectorAlgorithmCombo")
-        self.algorithmCombo.setToolTip(self.tr("Curve algorithm used between clicked points"))
+        self.algorithmCombo.setToolTip(self.tr(
+            "클릭한 점 사이에 쓰는 곡선 알고리즘 (Curve algorithm used between clicked points)"))
         for value, label in ALGORITHMS:
             self.algorithmCombo.addItem(label, value)
         index = self.algorithmCombo.findData(loadAlgorithm())
@@ -318,7 +338,7 @@ class CurveSelector:
         url = doc_url()
         if url is None:
             self.iface.messageBar().pushMessage(tr("CurveSelector"),
-                                                tr("The documentation is not available."),
+                                                tr("문서를 사용할 수 없습니다 (The documentation is not available)."),
                                                 level=Qgis.MessageLevel.Warning, duration=5)
             return
         QDesktopServices.openUrl(url)
@@ -710,7 +730,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         if not is_capture_layer(layer) or (layer.geometryType() == Qgis.GeometryType.Point
                                             and self.methodName() not in POINT_ONLY_METHODS):
             # the shape is kept: select a suitable layer or method to go on
-            self._warn(tr("This method cannot be used on this layer."))
+            self._warn(tr("이 레이어에서는 이 방법을 사용할 수 없습니다 (This method cannot be used on this layer)."))
             return
         self.resetMarkersError()
 
@@ -731,10 +751,10 @@ class CurveSelectorTool(QgsMapToolCapture):
                 # second release of a double click
                 if self._doubleClickOnFirstNode(pixel, event):
                     return
-                self._warn(tr("Clicking on the same previous point"))
+                self._warn(tr("이전과 같은 점을 클릭했습니다 (Clicking on the same previous point)"))
                 return
             if self._isSamePoint(point, self.nodes[-1]):
-                self._warn(tr("Clicking on the same previous snapped point"))
+                self._warn(tr("이전과 같은 스냅 점을 클릭했습니다 (Clicking on the same previous snapped point)"))
                 return
 
         trace = None
@@ -824,8 +844,9 @@ class CurveSelectorTool(QgsMapToolCapture):
             if closing_node_added:
                 self.nodes.pop()
                 self.refreshPreview()
-            self._warn(tr("To close the shape, double click on its first point with snapping "
-                          "and self-snapping enabled."), duration=5)
+            self._warn(tr("형상을 닫으려면 스냅과 자기 스냅을 켠 상태로 첫 번째 점을 두 번 "
+                          "클릭하세요 (To close the shape, double click on its first point with snapping "
+                          "and self-snapping enabled)."), duration=5)
             return True
         if self.nodes[0].cusp:
             if closing_node_added:
@@ -837,14 +858,14 @@ class CurveSelectorTool(QgsMapToolCapture):
         if closing_node_added:
             self.nodes.pop()
         if len(self.nodes) < 3:
-            self._warn(tr("At least 3 nodes are needed to close the shape"))
+            self._warn(tr("형상을 닫으려면 노드가 최소 3개 필요합니다 (At least 3 nodes are needed to close the shape)"))
             return True
         self.closing = True
         self.closingOrigin = (self.nodes[0].x, self.nodes[0].y)
         self.cursorPoint = None
         self.cursorTrace = None
         self.refreshPreview()
-        self._info(tr("Move the mouse to adjust the closing, right click to validate."))
+        self._info(tr("마우스를 움직여 닫힘을 조정하고 오른쪽 클릭으로 확정하세요 (Move the mouse to adjust the closing, right click to validate)."))
         return True
 
     # ------------------------------------------------------------ keyboard
@@ -1170,8 +1191,8 @@ class CurveSelectorTool(QgsMapToolCapture):
             # single part layer and several parts: keep the biggest one
             parts.sort(key=lambda g: g.area() if g.type() == Qgis.GeometryType.Polygon else g.length(),
                        reverse=True)
-            self._warn(tr("The result has several parts, only the biggest one is kept "
-                          "(the layer only accepts single geometries)."))
+            self._warn(tr("결과에 여러 부분이 있어 가장 큰 부분만 유지합니다 (The result has several parts, "
+                          "only the biggest one is kept; the layer only accepts single geometries)."))
         return parts[0]
 
     def _avoidLayers(self, layer):
@@ -1263,7 +1284,7 @@ class CurveSelectorTool(QgsMapToolCapture):
             try:
                 geometry.transform(transform)
             except QgsCsException:
-                self._warn(tr("Cannot transform the point to the layers coordinate system"))
+                self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 (Cannot transform the point to the layers coordinate system)"))
                 return False
         geometry.removeDuplicateNodes()
         if geometry.isNull() or geometry.isEmpty():
@@ -1298,20 +1319,20 @@ class CurveSelectorTool(QgsMapToolCapture):
                 try:
                     geometry.transform(transform)
                 except QgsCsException:
-                    self._warn(tr("Cannot transform the point to the layers coordinate system"))
+                    self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 (Cannot transform the point to the layers coordinate system)"))
                     return False
             geometry = self._coerce(geometry, layer)
             if geometry is not None:
                 features.append(QgsVectorLayerUtils.createFeature(layer, geometry, {}, context))
         if not features:
             return False
-        layer.beginEditCommand(tr("CurveSelector : Points along the curve"))
+        layer.beginEditCommand(tr("CurveSelector : 곡선 위 점 배치 (Points along the curve)"))
         if not layer.addFeatures(features):
             layer.destroyEditCommand()
-            self._warn(tr("The points could not be added to the layer."))
+            self._warn(tr("레이어에 점을 추가할 수 없습니다 (The points could not be added to the layer)."))
             return False
         layer.endEditCommand()
-        self._info(tr("{} point(s) created.").format(len(features)))
+        self._info(tr("{0}개 점을 만들었습니다 ({0} point(s) created).").format(len(features)))
         return True
 
     def _addFeature(self, layer, geometry):
@@ -1324,7 +1345,7 @@ class CurveSelectorTool(QgsMapToolCapture):
     def _digitize(self, layer, geometry):
         geometry = self._avoidIntersections(geometry, layer, None, self._avoidBlockers(layer, geometry.boundingBox()))
         if geometry.isEmpty():
-            self._warn(tr("The feature has been completely removed by the avoid intersections option."))
+            self._warn(tr("교차 회피 옵션으로 피처가 완전히 제거되었습니다 (The feature has been completely removed by the avoid intersections option)."))
             return False
         ok, _ = self._addFeature(layer, geometry)
         if ok:
@@ -1367,9 +1388,9 @@ class CurveSelectorTool(QgsMapToolCapture):
     def _addRing(self, layer, ring):
         features = self._candidates(layer, ring)
         if not features:
-            self._warn(tr("The ring does not intersect any feature."))
+            self._warn(tr("링이 어떤 피처와도 교차하지 않습니다 (The ring does not intersect any feature)."))
             return False
-        layer.beginEditCommand(tr("CurveSelector : Hole added"))
+        layer.beginEditCommand(tr("CurveSelector : 구멍 추가됨 (Hole added)"))
         deleted = 0
         for feature in features:
             new_geometry = feature.geometry().difference(ring)
@@ -1383,7 +1404,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         layer.endEditCommand()
         self._nodeTopologicalPoints(layer)
         if deleted:
-            self._info(tr("{} feature(s) entirely covered by the ring have been deleted.").format(deleted), 5)
+            self._info(tr("{0}개 피처가 링에 완전히 덮여 삭제되었습니다 ({0} feature(s) entirely covered by the ring have been deleted).").format(deleted), 5)
         return True
 
     def _fillRing(self, layer, geometry):
@@ -1397,7 +1418,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                   if (new_feature is None or f.id() != new_feature.id())
                   and f.hasGeometry() and f.geometry().intersects(cutter)]
         if others:
-            layer.beginEditCommand(tr("CurveSelector : Fill Hole added"))
+            layer.beginEditCommand(tr("CurveSelector : 구멍 채우기 적용됨 (Fill Hole added)"))
             for feature in others:
                 new_geometry = feature.geometry().difference(cutter)
                 if new_geometry.isEmpty():
@@ -1418,10 +1439,10 @@ class CurveSelectorTool(QgsMapToolCapture):
 
     def _noFeatureMessage(self, title, layer):
         if layer.selectedFeatureCount():
-            text = tr("Features are selected: the operation only applies to them. "
-                      "Unselect the features to apply it to all of them.")
+            text = tr("피처가 선택되어 있어 선택된 피처에만 적용합니다. 모든 피처에 적용하려면 선택을 해제하세요 "
+                      "(Features are selected: the operation only applies to them. Unselect the features to apply it to all of them).")
         else:
-            text = tr("The line does not intersect any feature.")
+            text = tr("선이 어떤 피처와도 교차하지 않습니다 (The line does not intersect any feature).")
         self._bar().pushMessage(title, text, level=Qgis.MessageLevel.Warning, duration=5)
 
 
@@ -1556,9 +1577,9 @@ class CurveSelectorTool(QgsMapToolCapture):
         reshape_line = QgsLineString([QgsPoint(p) for p in points])
         features = self._candidates(layer, line)
         if not features:
-            self._noFeatureMessage(tr("No feature reshaped"), layer)
+            self._noFeatureMessage(tr("리셰이프된 피처 없음 (No feature reshaped)"), layer)
             return False
-        layer.beginEditCommand(tr("CurveSelector : Reshape added"))
+        layer.beginEditCommand(tr("CurveSelector : 리셰이프 적용됨 (Reshape added)"))
         reshaped = 0
         polygon_layer = layer.geometryType() == Qgis.GeometryType.Polygon
         before = {}
@@ -1602,13 +1623,14 @@ class CurveSelectorTool(QgsMapToolCapture):
                 try:
                     self._transferReshapedArea(layer, before, after, points)
                 except Exception as exc:
-                    self._warn(tr("Topological reshape transfer failed: {}").format(exc))
+                    self._warn(tr("위상 리셰이프 면적 이관에 실패했습니다: {0} (Topological reshape transfer failed: {0})").format(exc))
                 self._nodeTopologicalPoints(layer)
             return True
         layer.destroyEditCommand()
-        self._bar().pushMessage(tr("No feature reshaped"),
-                                tr("The reshape line must cross the feature boundary at least twice "
-                                   "(or start/end on a line)."), level=Qgis.MessageLevel.Warning, duration=5)
+        self._bar().pushMessage(tr("리셰이프된 피처 없음 (No feature reshaped)"),
+                                tr("리셰이프 선은 피처 경계를 최소 두 번 지나야 합니다(또는 선 위에서 시작/끝나야 함) "
+                                   "(The reshape line must cross the feature boundary at least twice "
+                                   "(or start/end on a line))."), level=Qgis.MessageLevel.Warning, duration=5)
         return False
 
     def _split(self, layer, line):
@@ -1617,19 +1639,20 @@ class CurveSelectorTool(QgsMapToolCapture):
             return False
         features = self._candidates(layer, line)
         if not features:
-            self._noFeatureMessage(tr("No feature split"), layer)
+            self._noFeatureMessage(tr("분할된 피처 없음 (No feature split)"), layer)
             return False
         invalid = [f for f in features if not f.geometry().isGeosValid()]
         if invalid:
             ids = ", ".join(str(f.id()) for f in invalid)
-            self._bar().pushMessage(tr("No feature split"),
-                                    tr("The geometry of the feature(s) {} is invalid. "
-                                       "Please fix it before trying to split it.").format(ids),
+            self._bar().pushMessage(tr("분할된 피처 없음 (No feature split)"),
+                                    tr("피처의 형상이 잘못되었습니다: {0}. 분할하기 전에 고쳐 주세요 "
+                                       "(The geometry of the feature(s) {0} is invalid. "
+                                       "Please fix it before trying to split it).").format(ids),
                                     level=Qgis.MessageLevel.Warning, duration=8)
             self.canvas.flashGeometries([f.geometry() for f in invalid], layer.crs())
             return False
 
-        layer.beginEditCommand(tr("CurveSelector : Split added"))
+        layer.beginEditCommand(tr("CurveSelector : 분할 적용됨 (Split added)"))
         topological = QgsProject.instance().topologicalEditing()
         curve = QgsLineString([QgsPoint(p) for p in points])
         try:
@@ -1655,12 +1678,12 @@ class CurveSelectorTool(QgsMapToolCapture):
         layer.destroyEditCommand()
         reasons = {
             Qgis.GeometryOperationResult.NothingHappened:
-                tr("The line must cross the features completely."),
+                tr("선이 피처를 완전히 가로질러야 합니다 (The line must cross the features completely)."),
             Qgis.GeometryOperationResult.InvalidBaseGeometry:
-                tr("A geometry is invalid. Please fix it before trying to split it."),
+                tr("형상이 잘못되었습니다. 분할하기 전에 고쳐 주세요 (A geometry is invalid. Please fix it before trying to split it)."),
             Qgis.GeometryOperationResult.GeometryEngineError:
-                tr("Geometry engine error."),
+                tr("지오메트리 엔진 오류 (Geometry engine error)."),
         }
-        self._bar().pushMessage(tr("No feature split"), reasons.get(result, str(result)),
+        self._bar().pushMessage(tr("분할된 피처 없음 (No feature split)"), reasons.get(result, str(result)),
                                 level=Qgis.MessageLevel.Warning, duration=5)
         return False

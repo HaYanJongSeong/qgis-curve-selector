@@ -10,23 +10,24 @@ qgisMinimumVersion=3.30
 qgisMaximumVersion=4.99
 # QGIS 4 / Qt6 compatible (flag used by the QGIS 3.x Qt6 builds, kept for them)
 supportsQt6=True
-description=Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)
+description=곡선 알고리즘(Catmull-Rom, Bézier, NURBS, Akima, 3점 원호, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)을 골라 곡선과 직선 형상을 그립니다 (Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid))
 version=1.0.0
 author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
 email=kjs4075@live.com
 
-about=CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner). Modified from Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D) with a selectable curve algorithm: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs: start / through / end, same click rhythm as QGIS Digitize with Curve), NURBS (QGIS-style control points, clamped uniform knots, de Boor sampling), Akima (local cubic spline with weighted 5-slope tangents), 3-point arc (QGIS-style circumcircle arc through start / through / end, straight if collinear), Chaikin (corner-cutting subdivision approximating a quadratic B-spline, fixed end points), TCB (Kochanek-Bartels with plugin tension, bias = continuity = 0), Monotone (Fritsch-Carlson PCHIP, zero tangent at extrema), Natural cubic (C2, zero end second derivatives), B-spline (uniform cubic approximating B-spline with duplicated end points) and Clothoid (Euler spiral, linear curvature with numerical integration).
-    Features:
-    - eleven curve algorithms: Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline and Clothoid (chosen in the toolbar selector or settings)
-    - curved and straight segments in the same shape, live preview while drawing
-    - smooth closing of polygons (requires snapping and self-snapping)
-    - snapping and tracing support, avoid intersections respected
-    - topological editing, topological reshape transfer, reshape/split improvements from the fork
-    - add ring, fill ring, reshape and split features with the same curves
-    - points at a regular spacing along a curve (point layers)
-    - regular vertex density (maximum distance between vertices), adjustable tension
-    - customizable keyboard shortcuts, line style and colours
-    Compatible with QGIS 3.30+ and QGIS 4. No new external dependency.
+about=CurveSelector는 디지타이징 도구를 바꾸지 않고 한 도구로 곡선과 직선을 섞어 선과 폴리곤을 그립니다. 곡선은 클릭한 모든 점을 정확히 지나가며, Ctrl을 누르고 클릭하면 뾰족한 모서리(cusp) 노드를 배치합니다 (CurveSelector draws lines and polygons mixing smooth curves and straight lines with a single tool, without switching digitizing tools. Curves pass exactly through every clicked point; hold Ctrl to place a cusp node (sharp corner)).
+    원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux / Kheper 3D, GNU GPL v2 or later. CurveSelector 수정 부분 — Copyright (C) 2026 Seong (HaYanJongSeong) (Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux / Kheper 3D, GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong)).
+    곡선 알고리즘 11종: Catmull-Rom(구심), Bézier(클릭 전용 3점 호), NURBS(QGIS식 제어점), Akima, 3점 원호, Chaikin, TCB, Monotone(PCHIP), Natural cubic, B-spline, Clothoid(오일러 나선) (Eleven curve algorithms: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs), NURBS (QGIS-style control points), Akima, 3-point arc, Chaikin, TCB, Monotone (PCHIP), Natural cubic, B-spline, Clothoid (Euler spiral)).
+    기능 (Features):
+    - 한 도구로 곡선·직선 구간 혼합, 그리는 동안 실시간 미리보기 (curved and straight segments in the same shape, live preview while drawing)
+    - 폴리곤을 부드럽게 닫기(스냅 및 자기 스냅 필요) (smooth closing of polygons (requires snapping and self-snapping))
+    - 스냅·트레이싱 지원, 교차 회피(avoid intersections) 적용 (snapping and tracing support, avoid intersections respected)
+    - 위상 편집, 위상 리셰이프 면적 이관, 포크의 리셰이프·분할 개선 (topological editing, topological reshape transfer, reshape/split improvements from the fork)
+    - 같은 곡선으로 구멍 추가, 구멍 채우기, 리셰이프, 피처 분할 (add ring, fill ring, reshape and split features with the same curves)
+    - 곡선을 따라 일정 간격으로 점 배치(포인트 레이어) (points at a regular spacing along a curve (point layers))
+    - 규칙 꼭짓점 밀도(꼭짓점 최대 간격), 장력 조절 (regular vertex density (maximum distance between vertices), adjustable tension)
+    - 키보드 단축키, 선 스타일, 색 지정 (customizable keyboard shortcuts, line style and colours)
+    QGIS 3.30 이상 및 QGIS 4 호환, 새 외부 의존성 없음 (Compatible with QGIS 3.30+ and QGIS 4. No new external dependency).
 
 tracker=https://github.com/HaYanJongSeong/qgis-curve-selector/issues
 repository=https://github.com/HaYanJongSeong/qgis-curve-selector

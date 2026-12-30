@@ -29,7 +29,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>CurveSelector Settings</string>
+   <string>CurveSelector 설정 (CurveSelector Settings)</string>
   </property>
   <property name="modal">
    <bool>true</bool>
@@ -116,7 +116,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Edit outlines</string>
+            <string>외곽선 편집 (Edit outlines)</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
@@ -179,7 +179,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Line width</string>
+                 <string>선 너비 (Line width)</string>
                 </property>
                </widget>
               </item>
@@ -283,7 +283,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Line color</string>
+                 <string>선 색 (Line color)</string>
                 </property>
                </widget>
               </item>
@@ -380,7 +380,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Fill color</string>
+                 <string>채우기 색 (Fill color)</string>
                 </property>
                </widget>
               </item>
@@ -412,7 +412,7 @@
                  </size>
                 </property>
                 <property name="colorDialogTitle">
-                 <string>Select Color</string>
+                 <string>색 선택 (Select Color)</string>
                 </property>
                 <property name="color">
                  <color alpha="30">
@@ -468,7 +468,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Interpolation settings</string>
+            <string>보간 설정 (Interpolation settings)</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -534,7 +534,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Tension of the curve</string>
+                 <string>곡선 장력 (Tension of the curve)</string>
                 </property>
                </widget>
               </item>
@@ -644,7 +644,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Nodes between each pair of points</string>
+                 <string>점 사이 곡선 노드 수 (Nodes between each pair of points)</string>
                 </property>
                </widget>
               </item>
@@ -761,7 +761,7 @@
             <string notr="true">ShorcutsGroupBox</string>
            </property>
            <property name="title">
-            <string>Digitizing</string>
+            <string>디지타이징 (Digitizing)</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -818,7 +818,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Create a cusp node</string>
+                 <string>뾰족한 노드 만들기 (Create a cusp node)</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -919,7 +919,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Close shape on an automatic smooth node</string>
+                 <string>자동 부드러운 노드에서 형상 닫기 (Close shape on an automatic smooth node)</string>
                 </property>
                </widget>
               </item>
@@ -966,13 +966,13 @@
                  </font>
                 </property>
                 <property name="toolTip">
-                 <string>Active when start/end points are snapped</string>
+                 <string>시작/끝 점이 스냅되었을 때 활성 (Active when start/end points are snapped)</string>
                 </property>
                 <property name="statusTip">
                  <string/>
                 </property>
                 <property name="text">
-                 <string>Double click left</string>
+                 <string>왼쪽 두 번 클릭 (Double click left)</string>
                 </property>
                 <property name="alignment">
                  <set>Qt::AlignCenter</set>
@@ -1023,7 +1023,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Cancel last clicked point</string>
+                 <string>마지막 클릭 점 취소 (Cancel last clicked point)</string>
                 </property>
                </widget>
               </item>
@@ -1127,7 +1127,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Cancel current operation</string>
+                 <string>현재 작업 취소 (Cancel current operation)</string>
                 </property>
                </widget>
               </item>
@@ -1231,7 +1231,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Show/hide vertices</string>
+                 <string>꼭짓점 표시/숨기기 (Show/hide vertices)</string>
                 </property>
                </widget>
               </item>
@@ -1323,7 +1323,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Tools</string>
+            <string>도구 (Tools)</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -1380,7 +1380,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Launch digitizing tool</string>
+                 <string>디지타이징 도구 실행 (Launch digitizing tool)</string>
                 </property>
                </widget>
               </item>
@@ -1484,7 +1484,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Add a ring</string>
+                 <string>구멍 추가 (Add a ring)</string>
                 </property>
                </widget>
               </item>
@@ -1588,7 +1588,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Fill a ring</string>
+                 <string>구멍 채우기 (Fill a ring)</string>
                 </property>
                </widget>
               </item>
@@ -1692,7 +1692,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Reshape geometry</string>
+                 <string>리셰이프 (Reshape geometry)</string>
                 </property>
                </widget>
               </item>
@@ -1796,7 +1796,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Split features</string>
+                 <string>피처 분할 (Split features)</string>
                 </property>
                </widget>
               </item>
@@ -1888,7 +1888,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Others</string>
+            <string>기타 (Others)</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
@@ -1945,7 +1945,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Open settings dialog</string>
+                 <string>설정 대화상자 열기 (Open settings dialog)</string>
                 </property>
                </widget>
               </item>
@@ -2052,7 +2052,7 @@
                  <string notr="true">Direct access to the parameters tab</string>
                 </property>
                 <property name="text">
-                 <string>Direct access to the parameters tab</string>
+                 <string>매개변수 탭 바로 열기 (Direct access to the parameters tab)</string>
                 </property>
                </widget>
               </item>
@@ -2156,7 +2156,7 @@
                  </font>
                 </property>
                 <property name="text">
-                 <string>Direct access to the shortcuts tab</string>
+                 <string>단축키 탭 바로 열기 (Direct access to the shortcuts tab)</string>
                 </property>
                </widget>
               </item>
@@ -2258,7 +2258,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Help</string>
+            <string>도움말 (Help)</string>
            </property>
            <layout class="QVBoxLayout" name="verticalLayout_15">
             <property name="sizeConstraint">
@@ -2279,7 +2279,7 @@
                </font>
               </property>
               <property name="text">
-               <string>A quick tutorial on how to use the plugin is available on line : </string>
+               <string>플러그인 사용 방법을 다룬 간단한 자습서가 온라인에 있습니다: (A quick tutorial on how to use the plugin is available on line:)</string>
               </property>
               <property name="wordWrap">
                <bool>true</bool>
@@ -2341,7 +2341,7 @@
             </font>
            </property>
            <property name="title">
-            <string>Author</string>
+            <string>제작자 (Author)</string>
            </property>
            <widget class="QWidget" name="layoutWidget">
             <property name="geometry">
@@ -2568,17 +2568,17 @@ QListWidget::item::selected {
        </property>
        <item>
         <property name="text">
-         <string>Parameters</string>
+         <string>매개변수 (Parameters)</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>Shortcuts</string>
+         <string>단축키 (Shortcuts)</string>
         </property>
        </item>
        <item>
         <property name="text">
-         <string>About</string>
+         <string>정보 (About)</string>
         </property>
        </item>
       </widget>

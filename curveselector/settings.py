@@ -24,13 +24,13 @@ ALGORITHMS = [
     ("bezier", "Bézier"),
     ("nurbs", "NURBS"),
     ("akima", "Akima"),
-    ("arc3", "3-point arc"),
+    ("arc3", "3점 원호 (3-point arc)"),
     ("chaikin", "Chaikin"),
     ("tcb", "TCB"),
-    ("pchip", "Monotone"),
-    ("natural", "Natural cubic"),
-    ("bspline", "B-spline"),
-    ("clothoid", "Clothoid"),
+    ("pchip", "단조 3차 (Monotone)"),
+    ("natural", "자연 3차 (Natural cubic)"),
+    ("bspline", "B-스플라인 (B-spline)"),
+    ("clothoid", "클로소이드 (Clothoid)"),
 ]
 
 

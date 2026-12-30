@@ -200,7 +200,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         """About tab: Kheper3D logo, rendered from its SVG at the screen resolution."""
         renderer = QSvgRenderer(ICONS + "logoKheper3D.svg")
         if not renderer.isValid():
-            self.logo.setText("Kheper3D")
+            self.logo.setText("CurveSelector")
             return
         default = renderer.defaultSize()
         size = QSize(self.LOGO_WIDTH, round(self.LOGO_WIDTH * default.height() / max(1, default.width())))
@@ -242,19 +242,21 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         meta = self.pluginMetadata()
         email = meta.get("email", "sebastien.poudroux@kheper3d.com")
 
-        title = QLabel("<b>CurveSelector</b>&nbsp;&nbsp;" + self.tr("version {}").format(meta.get("version", "")), box)
+        title = QLabel("<b>CurveSelector</b>&nbsp;&nbsp;" + self.tr("버전 {0} (version {0})").format(meta.get("version", "")), box)
         font = title.font(); font.setPointSizeF(font.pointSizeF() * 1.25); title.setFont(font)
-        description = QLabel(self.tr("Draw curved and straight shapes with Catmull-Rom, Bézier or NURBS curves."), box)
+        description = QLabel(self.tr("Catmull-Rom, Bézier, NURBS 곡선으로 곡선과 직선 형상을 그립니다 "
+                                     "(Draw curved and straight shapes with Catmull-Rom, Bézier or NURBS curves)."), box)
         description.setWordWrap(True)
         author = QLabel("<b>Sébastien Poudroux</b><br>Kheper 3D<br>" +
-                        self.tr("Original Catmull-Digitize; modified for CurveSelector"), box)
+                        self.tr("원본 Catmull-Digitize, CurveSelector용 수정 (Original Catmull-Digitize; modified for CurveSelector)"), box)
         self.WebsiteLink.setParent(box)
         self.WebsiteLink.setText('<a href="https://kheper3d.com">kheper3d.com</a>')
         self.WebsiteLink.setOpenExternalLinks(True)
         mail = QLabel('<a href="mailto:{0}">{0}</a>'.format(email), box)
         mail.setOpenExternalLinks(True)
         copyright_label = QLabel("© 2026 Sébastien Poudroux / Kheper 3D<br>" +
-                                 self.tr("CurveSelector modifications; licence: GNU GPL v2 or later"), box)
+                                 self.tr("CurveSelector 수정 부분; 라이선스: GNU GPL v2 이상 "
+                                         "(CurveSelector modifications; licence: GNU GPL v2 or later)"), box)
         small = copyright_label.font(); small.setPointSizeF(small.pointSizeF() * 0.9); copyright_label.setFont(small)
         copyright_label.setStyleSheet("color: #6b6b6b;")
         self.AuthorLabel.hide()
@@ -290,12 +292,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         """About tab: link to the documentation (local copy in the QGIS language, or online)."""
         for label in (self.HelpLabel, self.HelpWebLink):
             label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        self.HelpLabel.setText(self.tr("The user guide of the plugin:"))
+        self.HelpLabel.setText(self.tr("플러그인 사용 안내서 (The user guide of the plugin):"))
         url = doc_url()
         if url is None:
-            self.HelpWebLink.setText(self.tr("Documentation not available"))
+            self.HelpWebLink.setText(self.tr("문서를 사용할 수 없음 (Documentation not available)"))
             return
-        self.HelpWebLink.setText('<a href="{}">{}</a>'.format(url.toString(), self.tr("Open the documentation")))
+        self.HelpWebLink.setText('<a href="{0}">{1}</a>'.format(url.toString(), self.tr("문서 열기 (Open the documentation)")))
         self.HelpWebLink.setToolTip(url.toString())
         self.HelpWebLink.setTextFormat(Qt.TextFormat.RichText)
         self.HelpWebLink.setOpenExternalLinks(True)
@@ -309,7 +311,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         icon.setFixedSize(self.NodeLabel_Icon.minimumSize())
         icon.setScaledContents(self.NodeLabel_Icon.hasScaledContents())
         icon.setPixmap(QPixmap(ICONS + "tension_icon.svg"))
-        label = QLabel(self.tr("Curve algorithm"), self.InterpolationGroupBox)
+        label = QLabel(self.tr("곡선 알고리즘 (Curve algorithm)"), self.InterpolationGroupBox)
         label.setObjectName("AlgorithmLabel")
         label.setFont(self.NodeLabel.font())
         self.AlgorithmLabel = label
@@ -323,7 +325,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         if index >= 0:
             combo.setCurrentIndex(index)
         combo.setToolTip(self.tr(
-            "Curve algorithm used between two clicked points"))
+            "클릭한 두 점 사이에 쓰는 곡선 알고리즘 (Curve algorithm used between two clicked points)"))
         combo.currentIndexChanged.connect(self.onAlgorithmChanged)
         row.addWidget(icon)
         row.addWidget(label)
@@ -346,7 +348,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         icon.setFixedSize(self.NodeLabel_Icon.minimumSize())
         icon.setScaledContents(self.NodeLabel_Icon.hasScaledContents())
         icon.setPixmap(QPixmap(ICONS + "nodes_icon.svg"))
-        label = QLabel(self.tr("Maximum distance between vertices (regular density)"), self.InterpolationGroupBox)
+        label = QLabel(self.tr("꼭짓점 최대 간격 · 규칙 밀도 (Maximum distance between vertices, regular density)"), self.InterpolationGroupBox)
         label.setObjectName("VertexSpacingLabel")
         label.setFont(self.NodeLabel.font())
         self.VertexSpacingSpinBox = QgsDoubleSpinBox(self.InterpolationGroupBox)
@@ -357,11 +359,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.VertexSpacingSpinBox.setSingleStep(0.01)
         self.VertexSpacingSpinBox.setValue(0.0)
         self.VertexSpacingSpinBox.setClearValue(0.0)
-        self.VertexSpacingSpinBox.setSpecialValueText(self.tr("Off"))
+        self.VertexSpacingSpinBox.setSpecialValueText(self.tr("끔 (Off)"))
         self.VertexSpacingSpinBox.setToolTip(self.tr(
-            "When set, the vertices of the curves are regularly spaced, at most this distance apart "
-            "(map units), whatever the length of the segments. \"Off\": the number of nodes between "
-            "each pair of points is used."))
+            "설정하면 세그먼트 길이와 관계없이 곡선의 꼭짓점이 규칙적으로, 최대 이 간격(지도 단위) 안에 "
+            "배치됩니다. \"끔\"이면 점 사이의 곡선 노드 수를 사용합니다 (When set, the vertices of the "
+            "curves are regularly spaced, at most this distance apart (map units), whatever the length "
+            "of the segments. \"Off\": the number of nodes between each pair of points is used)."))
         row.addWidget(icon)
         row.addWidget(label)
         row.addStretch(1)
@@ -375,7 +378,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         icon.setFixedSize(self.NodeLabel_Icon.minimumSize())
         icon.setScaledContents(self.NodeLabel_Icon.hasScaledContents())
         icon.setPixmap(QPixmap(ICONS + "pointsAlongCurve_icon.svg"))
-        label = QLabel(self.tr("Spacing of the points along the curve"), self.InterpolationGroupBox)
+        label = QLabel(self.tr("곡선 위 점 간격 (Spacing of the points along the curve)"), self.InterpolationGroupBox)
         label.setObjectName("SpacingLabel")
         self.SpacingLabel = label
         label.setFont(self.NodeLabel.font())
@@ -387,8 +390,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.SpacingSpinBox.setValue(10.0)
         self.SpacingSpinBox.setClearValue(10.0)
         self.SpacingSpinBox.setMinimumWidth(self.NodeSpinBox.minimumWidth())
-        self.SpacingSpinBox.setToolTip(self.tr("Distance between the points created by the "
-                                               "\"Points along the curve\" method, in map units"))
+        self.SpacingSpinBox.setToolTip(self.tr("곡선 위 점 배치 방법으로 만든 점 사이의 거리, 지도 단위 "
+                                               "(Distance between the points created by the \"Points along the curve\" "
+                                               "method, in map units)"))
         row.addWidget(icon)
         row.addWidget(label)
         row.addStretch(1)
@@ -403,7 +407,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         icon.setFixedSize(self.SplitLabel_Icon.minimumSize())
         icon.setScaledContents(self.SplitLabel_Icon.hasScaledContents())
         icon.setPixmap(QPixmap(ICONS + "pointsAlongCurve_icon.svg"))
-        label = QLabel(self.tr("Points along the curve"), self.ToolsGroupBox)
+        label = QLabel(self.tr("곡선 위 점 배치 (Points along the curve)"), self.ToolsGroupBox)
         label.setObjectName("PointsLabel")
         label.setFont(self.SplitLabel.font())
         edit = QKeySequenceEdit(self.ToolsGroupBox)
@@ -644,8 +648,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.colorBeforeDialog = QColor(button.color())
         self.dialog = QgsColorDialog(self)
         self.dialog.setColor(button.color())
-        self.dialog.setTitle(self.tr("Select color..."))
-        self.dialog.setWindowTitle(self.tr("Select color..."))
+        self.dialog.setTitle(self.tr("색 선택... (Select color...)"))
+        self.dialog.setWindowTitle(self.tr("색 선택... (Select color...)"))
         self.dialog.setAllowOpacity(button.allowOpacity())
         self.dialog.setModal(True)
         self.dialog.currentColorChanged.connect(button.setColor)
@@ -687,8 +691,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                 return True
             key = event.key()
             if key in (Qt.Key.Key_Meta, Qt.Key.Key_AltGr):
-                self.iface.messageBar().pushMessage(self.tr("Info"),
-                                                    self.tr("Sorry, this shortcut is not allowed by the plugin"),
+                self.iface.messageBar().pushMessage(self.tr("정보 (Info)"),
+                                                    self.tr("죄송합니다. 이 단축키는 플러그인에서 허용하지 않습니다 "
+                                                            "(Sorry, this shortcut is not allowed by the plugin)"),
                                                     level=Qgis.MessageLevel.Info, duration=3)
                 lineEdit.setText(self.previousText)
                 return True
@@ -720,8 +725,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                 lineEdit.setText(self.previousText)
                 self.updateLineEdit(obj, lineEdit)
                 self.iface.messageBar().pushMessage(
-                    self.tr("Warning"),
-                    self.tr("Sorry, this shortcut: {} is reserved for the Digitizing group shortcuts.").format(text),
+                    self.tr("경고 (Warning)"),
+                    self.tr("죄송합니다. 이 단축키 {0}은(는) 디지타이징 그룹 단축키용입니다 "
+                            "(Sorry, this shortcut: {0} is reserved for the Digitizing group shortcuts).").format(text),
                     level=Qgis.MessageLevel.Warning, duration=5)
                 return True
             self.setLineEdit(obj, lineEdit, text, self.previousText)
@@ -752,7 +758,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def _confirmReassign(self, name):
         msgBox = QMessageBox(self)
         msgBox.setWindowTitle(self.tr("CurveSelector"))
-        msgBox.setText(self.tr("This shortcut is already assigned to action \"{}\". Reassign?").format(name))
+        msgBox.setText(self.tr("이 단축키는 이미 작업 \"{0}\"에 지정되어 있습니다. 다시 지정할까요? "
+                               "(This shortcut is already assigned to action \"{0}\". Reassign?)").format(name))
         msgBox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         msgBox.setDefaultButton(QMessageBox.StandardButton.Yes)
         return msgBox.exec() == QMessageBox.StandardButton.Yes
@@ -760,8 +767,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def updateShortcutSequence(self, obj, sequence, previousSequence=""):
         text = sequence.toString(QKeySequence.SequenceFormat.NativeText) if isinstance(sequence, QKeySequence) else str(sequence)
         if text in sc.GENERIC_SHORTCUTS:
-            self.iface.messageBar().pushMessage(self.tr("Info"),
-                                                self.tr("Sorry, this shortcut: {} is not allowed by the plugin").format(text),
+            self.iface.messageBar().pushMessage(self.tr("정보 (Info)"),
+                                                self.tr("죄송합니다. 이 단축키 {0}은(는) 플러그인에서 허용하지 않습니다 "
+                                                        "(Sorry, this shortcut: {0} is not allowed by the plugin)").format(text),
                                                 level=Qgis.MessageLevel.Info, duration=3)
             self.setEditText(obj, previousSequence)
             return
@@ -800,16 +808,25 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
 
     def setInterpolationToolTips(self):
         tension = self.tr(
-            "Parametrization / tangent weight (α), from 0 to 1:\n"
+            "매개변수화 / 접선 가중치(α), 0~1:\n"
+            "0 = 균일: 점이 가까우면 곡선이 넘치거나 고리를 만들 수 있음;\n"
+            "0.5 = 구심(권장): 고리 없이 점을 가깝게 따라감;\n"
+            "1 = 현: 먼 점 사이에서 더 둥근 곡선.\n"
+            "Catmull-Rom과 Bézier(접선)에서 사용; NURBS는 균일 knot 벡터를 사용합니다\n"
+            "(Parametrization / tangent weight (α), from 0 to 1:\n"
             "0 = uniform: the curve may overshoot or loop when points are close;\n"
             "0.5 = centripetal (recommended): no loop, the curve follows the points closely;\n"
             "1 = chordal: rounder curves between distant points.\n"
-            "Used by Catmull-Rom and Bézier (tangents); NURBS uses a uniform knot vector.")
+            "Used by Catmull-Rom and Bézier (tangents); NURBS uses a uniform knot vector).")
         nodes = self.tr(
-            "Number of intermediate vertices computed between two clicked points: each curved "
+            "클릭한 두 점 사이에 계산하는 중간 꼭짓점 수: 곡선 세그먼트마다 길이와 관계없이 "
+            "이 수 + 2개의 꼭짓점이 생깁니다.\n"
+            "높을수록 곡선은 부드럽지만 형상은 무거워집니다.\n"
+            "규칙 밀도(꼭짓점 최대 간격)를 설정하면 사용하지 않습니다\n"
+            "(Number of intermediate vertices computed between two clicked points: each curved "
             "segment gets this number + 2 vertices, whatever its length.\n"
             "Higher = smoother curve but heavier geometry.\n"
-            "Not used when a regular density (maximum distance between vertices) is set.")
+            "Not used when a regular density (maximum distance between vertices) is set).")
         for widget in (self.TightnessSpinBox, self.TightnessLabel, self.TightnessLabel_Icon):
             widget.setToolTip(tension)
         for widget in (self.NodeSpinBox, self.NodeLabel, self.NodeLabel_Icon):
@@ -831,11 +848,11 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for widget in (self.SpacingSpinBox, self.SpacingLabel):
             widget.setEnabled(point_layer)
         if point_layer:
-            tip = self.tr("Distance between the points created by the \"Points along the curve\" "
-                          "method, in map units")
+            tip = self.tr("곡선 위 점 배치 방법으로 만든 점 사이의 거리, 지도 단위 "
+                          "(Distance between the points created by the \"Points along the curve\" method, in map units)")
         else:
-            tip = self.tr("Only available when the active layer is a point layer "
-                          "(\"Points along the curve\" method).")
+            tip = self.tr("활성 레이어가 포인트 레이어일 때만 사용할 수 있습니다 (\"곡선 위 점 배치\" 방법) "
+                          "(Only available when the active layer is a point layer (\"Points along the curve\" method).)")
         self.SpacingSpinBox.setToolTip(tip)
         self.SpacingLabel.setToolTip(tip)
 
@@ -846,12 +863,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def on_nodeSpinbox_value_changed(self, value):
         if value == self.NodeSpinBox.maximum():
             QToolTip.showText(self.NodeSpinBox.mapToGlobal(self.NodeSpinBox.rect().bottomRight()),
-                              self.tr("Limit reached"))
+                              self.tr("한계에 도달했습니다 (Limit reached)"))
 
     def on_tightnessSpinbox_value_changed(self, value):
         if value == self.TightnessSpinBox.maximum():
             QToolTip.showText(self.TightnessSpinBox.mapToGlobal(self.TightnessSpinBox.rect().bottomRight()),
-                              self.tr("Limit reached"))
+                              self.tr("한계에 도달했습니다 (Limit reached)"))
 
     def updateLineEdit(self, child, lineEdit):
         text = lineEdit.text()
