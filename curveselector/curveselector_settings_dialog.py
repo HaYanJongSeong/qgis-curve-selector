@@ -319,8 +319,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         combo = QComboBox(self.InterpolationGroupBox)
         combo.setObjectName("CurveAlgorithmCombo")
         combo.setFont(self.TightnessSpinBox.font())
-        for value, label in ALGORITHMS:
-            combo.addItem(label, value)
+        for value, algorithm_label in ALGORITHMS:
+            combo.addItem(algorithm_label, value)
         index = combo.findData(loadAlgorithm())
         if index >= 0:
             combo.setCurrentIndex(index)
