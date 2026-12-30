@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "baseline": null,
+  "comparison": null,
+  "findings": {
+    "COMP-f6ca2d93952d": {
+      "status": "open"
+    },
+    "COMP-771ba4e86b52": {
+      "status": "open"
+    },
+    "COMP-e63561cd4f4c": {
+      "status": "open"
+    },
+    "COMP-7b67812d12ae": {
+      "status": "open"
+    },
+    "COMP-3fef14d925a5": {
+      "status": "open"
+    },
+    "COMP-327dca2149d5": {
+      "status": "open"
+    },
+    "COMP-b152338add00": {
+      "status": "open"
+    },
+    "COMP-1632afcd46bf": {
+      "status": "open"
+    },
+    "COMP-b2df0fd8fc7d": {
+      "status": "open"
+    },
+    "COMP-ae61ec971d37": {
+      "status": "open"
+    },
+    "COMP-eb03c3c834f1": {
+      "status": "open"
+    },
+    "COMP-87b21dd452fd": {
+      "status": "open"
+    },
+    "COMP-346973a5be65": {
+      "status": "open"
+    },
+    "COUP-912c8df18d07": {
+      "status": "open"
+    }
+  },
+  "findingsSha256": "9f4dca5b421de41fd06dc156022fe9e1374acb852eb26f99fda049ab075ce3d1"
+}
