@@ -34,7 +34,7 @@ of each algorithm being drawn, a Korean (English) description and its source:
 - regular vertex density (maximum distance between vertices), adjustable tension
 - customizable keyboard shortcuts, line style and colours
 - per-algorithm animated GIF previews with Korean (English) descriptions and sources (help dialog)
-- French and English interface and user guide sources
+- bilingual Korean (English) interface labels and tooltips
 
 Compatible with **QGIS 3.30+ and QGIS 4** (Qt5 and Qt6). No new external dependency
 (numpy is already provided with QGIS and was used by the original engine).
@@ -54,7 +54,7 @@ python3 tests/test_curves.py
 
 ```bash
 python make_release.py --no-doc
-# -> dist/CurveSelector-1.0.0.zip
+# -> dist/CurveSelector-1.1.zip
 ```
 
 ## License

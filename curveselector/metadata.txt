@@ -10,8 +10,8 @@ qgisMinimumVersion=3.30
 qgisMaximumVersion=4.99
 # QGIS 4 / Qt6 compatible (flag used by the QGIS 3.x Qt6 builds, kept for them)
 supportsQt6=True
-description=곡선 알고리즘(Catmull-Rom, Bézier, NURBS, Akima, 3점 원호, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)을 골라 곡선과 직선 형상을 그립니다 (Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid))
-version=1.0.0
+description=곡선 알고리즘(Catmull-Rom, Bézier, NURBS, Akima, 3점 원호, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid)을 골라 곡선과 직선 형상을 그리고, 알고리즘별 GIF 미리보기 도움말을 제공합니다 (Draw curved and straight shapes with a selectable curve algorithm (Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, Natural cubic, B-spline, Clothoid) and a help dialog with per-algorithm GIF previews)
+version=1.1
 author=Sébastien Poudroux (Kheper 3D); CurveSelector fork by Seong
 email=kjs4075@live.com
 
@@ -19,13 +19,16 @@ about=CurveSelector는 디지타이징 도구를 바꾸지 않고 한 도구로 
     원본 Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux / Kheper 3D, GNU GPL v2 or later. CurveSelector 수정 부분 — Copyright (C) 2026 Seong (HaYanJongSeong) (Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux / Kheper 3D, GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong)).
     곡선 알고리즘 11종: Catmull-Rom(구심), Bézier(클릭 전용 3점 호), NURBS(QGIS식 제어점), Akima, 3점 원호, Chaikin, TCB, Monotone(PCHIP), Natural cubic, B-spline, Clothoid(오일러 나선) (Eleven curve algorithms: Catmull-Rom (centripetal), Bézier (click-only 3-point arcs), NURBS (QGIS-style control points), Akima, 3-point arc, Chaikin, TCB, Monotone (PCHIP), Natural cubic, B-spline, Clothoid (Euler spiral)).
     기능 (Features):
-    - 한 도구로 곡선·직선 구간 혼합, 그리는 동안 실시간 미리보기 (curved and straight segments in the same shape, live preview while drawing)
+    - 한 도구로 곡선·직선 구간 혼합, 클릭한 구간은 바로 실선이고 마지막 노드→커서만 점선 미리보기 (curved and straight segments in the same shape; clicked segments are solid immediately, dotted preview only from the last node to the cursor)
+    - 툴바 곡선 선택기, 알고리즘별 GIF 미리보기·설명·출처를 보여 주는 도움말(? 버튼) (toolbar curve selector; help dialog with per-algorithm GIF previews, descriptions and sources ("?" button))
     - 폴리곤을 부드럽게 닫기(스냅 및 자기 스냅 필요) (smooth closing of polygons (requires snapping and self-snapping))
-    - 스냅·트레이싱 지원, 교차 회피(avoid intersections) 적용 (snapping and tracing support, avoid intersections respected)
-    - 위상 편집, 위상 리셰이프 면적 이관, 포크의 리셰이프·분할 개선 (topological editing, topological reshape transfer, reshape/split improvements from the fork)
+    - 스냅·트레이싱 지원 (snapping and tracing support)
+    - 교차 회피: 리셰이프에서 늘어난 면적만 검사하고 실제 면적 겹침만 처리(31초→1초 미만) (avoid intersections; reshape checks only the gained area and real area overlaps (31 s → sub-second))
+    - 위상 편집, 위상 리셰이프 면적 이관(리셰이프 선 양 끝을 모두 포함하는 폴리곤에 깎인 면을 합침), 리셰이프·분할 개선 (topological editing; topological reshape transfer merges the cut-off area into the polygon containing both reshape endpoints; reshape/split improvements)
     - 같은 곡선으로 구멍 추가, 구멍 채우기, 리셰이프, 피처 분할 (add ring, fill ring, reshape and split features with the same curves)
     - 곡선을 따라 일정 간격으로 점 배치(포인트 레이어) (points at a regular spacing along a curve (point layers))
-    - 규칙 꼭짓점 밀도(꼭짓점 최대 간격), 장력 조절 (regular vertex density (maximum distance between vertices), adjustable tension)
+    - 규칙 꼭짓점 밀도(꼭짓점 최대 간격, Bézier·3점 원호 포함), 장력 조절 (regular vertex density (maximum distance between vertices, also honoured by Bézier/3-point arc), adjustable tension)
+    - 한국어 (English) 병기 UI, 새 아이콘, CREDITS에 알고리즘 출처 (bilingual Korean (English) UI, new original icons, algorithm sources in CREDITS)
     - 키보드 단축키, 선 스타일, 색 지정 (customizable keyboard shortcuts, line style and colours)
     QGIS 3.30 이상 및 QGIS 4 호환, 새 외부 의존성 없음 (Compatible with QGIS 3.30+ and QGIS 4. No new external dependency).
 
@@ -38,6 +41,11 @@ repository=https://github.com/HaYanJongSeong/qgis-curve-selector
 hasProcessingProvider=no
 license=GPL-2.0-or-later
 changelog=
+    1.1 - Curve algorithm release
+        - Added 8 curve algorithms (Akima, 3-point arc, Chaikin, TCB, Monotone/PCHIP, Natural cubic, B-spline, Clothoid) beside Catmull-Rom, Bézier (3-point arc) and NURBS -> 11 total
+        - Toolbar Curve selector; help dialog with per-algorithm GIF previews and sources ("?" button)
+        - Reshape: avoid-intersections checks only the gained area and real overlaps (31 s -> sub-second); topological transfer merges the cut-off area into the polygon containing both reshape endpoints
+        - Clicked segments are solid immediately (dotted preview last node -> cursor); bilingual Korean (English) UI, new original icons, CREDITS (algorithm sources), max vertex spacing honoured by Bézier/arc3
     1.0.0 - Initial CurveSelector release, based on Catmull-Digitize 1.1
         - Renamed plugin to CurveSelector (new settings group curveselector/...)
         - Added curve algorithm selection: Catmull-Rom, Bézier, NURBS
@@ -64,4 +72,3 @@ deprecated=False
 
 # If the plugin can run on QGIS Server.
 server=False
-

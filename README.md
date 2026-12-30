@@ -56,7 +56,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 - <kbd>Ctrl</kbd>을 누르고 찍으면 뾰족한 모서리(cusp) 노드
 - 스냅·트레이싱 지원, avoid intersections 설정 반영
 - 위상 편집: 편집 중인 레이어와 다른 편집 가능 레이어에 꼭짓점 전파
-- 위상 리셰이프: 리셰이프로 깎인 면은 경계가 닿은 같은 레이어 이웃에 자동으로 넘어감(면적 겹침 → 공유 경계 길이 → 피처 면적 순)
+- 위상 리셰이프: 리셰이프로 깎인 면은 리셰이프 선 양 끝을 모두 포함하는 폴리곤에 자동으로 넘어감(그런 폴리곤이 없으면 겹침 면적 → 공유 경계 길이 → 피처 면적 순)
 - 선의 양 끝이 폴리곤 안에 있어도 리셰이프 가능(선을 링으로 닫아 합집합)
 - 폴리곤 레이어 결과에서 선 조각(GeometryCollection)을 걷어내고 저장 가능한 MultiPolygon으로 정리
 - 구멍 추가, 구멍 채우기, 리셰이프, 분할 — 모두 같은 곡선 사용
@@ -64,11 +64,11 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 - 꼭짓점 최대 간격(밀도)과 장력(tension) 조절
 - 단축키·선 스타일·색 지정
 - 곡선 알고리즘 안내 창: 알고리즘별 GIF 애니메이션 미리보기 + 한국어 (English) 설명 + 출처
-- 프랑스어/영어 인터페이스와 도움말
+- 한국어 (English) 병기 인터페이스와 도움말
 
 ## 설치
 
-1. Releases에서 `CurveSelector-1.0.0.zip`을 받습니다. GitHub가 자동으로 만드는 Source code ZIP은 설치 파일이 아닙니다.
+1. Releases에서 `CurveSelector-1.1.zip`을 받습니다. GitHub가 자동으로 만드는 Source code ZIP은 설치 파일이 아닙니다.
 2. QGIS의 **플러그인 → 플러그인 관리 및 설치 → ZIP 파일에서 설치**에서 고릅니다.
 3. QGIS를 다시 시작합니다.
 
@@ -89,8 +89,8 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 ## 개발
 
 ```bash
-python3 tests/test_curves.py        # 오프라인 테스트 35건 (QGIS 불필요)
-python3 make_release.py --no-doc    # dist/CurveSelector-1.0.0.zip
+python3 tests/test_curves.py        # 오프라인 테스트 37건 (QGIS 불필요)
+python3 make_release.py --no-doc    # dist/CurveSelector-1.1.zip
 ```
 
 QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)에서 기하 로직을 시험했고, Windows 성워크의 QGIS 4.5 개발판에서 실사용 검증했습니다. QGIS 3.30~3.x와 macOS는 시험하지 않았습니다.
@@ -144,7 +144,7 @@ The chosen algorithm is stored and used by every tool: `D` digitize freely, `H` 
 Fork of Catmull-Digitize 1.1 (Sébastien Poudroux / Kheper 3D). Added in this fork:
 
 - topological editing: new vertices are propagated to every editable spatial layer (`addTopologicalPoints`), like the native digitizing tools; split topology points also cross layers
-- topological reshape: the area cut off by a reshape is merged into the adjacent polygon of the same layer that overlaps/abuts it the most (largest overlap area, then shared boundary length, then own area); gained area is subtracted from that neighbour. Only the reshaped feature itself is excluded from candidates; polygons that merely cover the strip (index/overlay layers) are ignored
+- topological reshape: the area cut off by a reshape is merged into the polygon containing both reshape endpoints; otherwise the adjacent polygon of the same layer that overlaps/abuts it the most (largest overlap area, then shared boundary length, then own area) receives it, and the gained area is subtracted from that neighbour. Only the reshaped feature itself is excluded from candidates; polygons that merely cover the strip (index/overlay layers) are ignored
 - reshape lines that start and end inside a polygon work too (line closed into a ring and unioned)
 - results of union/difference/makeValid are reduced to their polygonal part, so a `GEOMETRYCOLLECTION` can never reach a `MultiPolygon` column
 - avoid-intersection features are fetched once per operation (cached by bbox) instead of once per candidate feature
@@ -155,8 +155,8 @@ Install the release ZIP through **Plugins → Manage and Install Plugins → Ins
 Tests and packaging:
 
 ```bash
-python3 tests/test_curves.py        # 35 offline tests, no QGIS needed
-python3 make_release.py --no-doc    # -> dist/CurveSelector-1.0.0.zip
+python3 tests/test_curves.py        # 37 offline tests, no QGIS needed
+python3 make_release.py --no-doc    # -> dist/CurveSelector-1.1.zip
 ```
 
 License: GNU General Public License v2 or later. Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 3D), GNU GPL v2 or later. CurveSelector modifications Copyright (C) 2026 Seong (HaYanJongSeong). See [CREDITS.md](CREDITS.md).

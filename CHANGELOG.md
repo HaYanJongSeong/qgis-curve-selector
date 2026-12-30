@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1 — 2026-12-30
+
+### Added
+
+- Eight curve algorithms beside Catmull-Rom, Bézier (3-point arc) and NURBS: **Akima**, **3-point arc**, **Chaikin**, **TCB**, **Monotone/PCHIP**, **Natural cubic**, **B-spline**, **Clothoid** — 11 algorithms total.
+- Toolbar **Curve selector** and help dialog with per-algorithm GIF previews, descriptions and sources ("?" button).
+- Bilingual Korean (English) UI, new original icons, `CREDITS.md` with algorithm sources.
+
+### Changed
+
+- Reshape: avoid-intersections checks only the per-gained area and real area overlaps (31 s → sub-second); topological transfer merges the cut-off area into the polygon containing both reshape endpoints.
+- Clicked segments become solid immediately; dotted preview only from the last node to the cursor.
+- Maximum vertex spacing (regular vertex density) is honoured by Bézier / 3-point arc segments.
+
+### Metadata
+
+- `metadata.txt` version 1.1 (the 1.0.0 entry is kept unchanged below).
+
+### Tests
+
+- 37 offline tests in `tests/test_curves.py` (all OK).
+
 ## 1.0.0 — 2026-12-30
 
 First CurveSelector release, forked from Catmull-Digitize 1.1.
