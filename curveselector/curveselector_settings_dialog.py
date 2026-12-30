@@ -18,7 +18,7 @@ from qgis.PyQt import uic, sip
 from qgis.PyQt import QtWidgets
 from qgis.PyQt.QtWidgets import (QDialogButtonBox, QAction, QLineEdit, QMessageBox, QKeySequenceEdit,
                                  QToolTip, QLabel, QHBoxLayout, QVBoxLayout, QGroupBox, QWidget,
-                                 QSizePolicy, QLayout, QComboBox)
+                                 QSizePolicy, QLayout, QComboBox, QToolButton)
 from qgis.PyQt.QtCore import pyqtSignal, Qt, QCoreApplication, QEvent, QSignalBlocker, QSize
 from qgis.PyQt.QtGui import QKeySequence, QIcon, QPixmap, QColor, QFontMetrics, QImage, QPainter
 from qgis.PyQt.QtSvg import QSvgRenderer
@@ -52,6 +52,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     spacingChange = pyqtSignal(float, name='spacingChange')
     vertexSpacingChange = pyqtSignal(float, name='vertexSpacingChange')
     algorithmChange = pyqtSignal(str, name='algorithmChange')
+    curveHelpRequested = pyqtSignal(name='curveHelpRequested')
 
     def __init__(self, actions=None, parent=None):
         """Constructor.
@@ -329,8 +330,19 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         combo.currentIndexChanged.connect(self.onAlgorithmChanged)
         row.addWidget(icon)
         row.addWidget(label)
+        help_button = QToolButton(self.InterpolationGroupBox)
+        help_button.setObjectName("CurveAlgorithmHelpButton")
+        help_button.setIcon(QIcon(ICONS + "help_icon.svg"))
+        help_button.setIconSize(QSize(20, 20))
+        help_button.setFixedSize(28, 28)
+        help_button.setAutoRaise(True)
+        help_button.setToolTip(self.tr("곡선 알고리즘 안내 (Curve algorithms)"))
+        help_button.setAccessibleName(self.tr("곡선 알고리즘 안내 (Curve algorithms)"))
+        help_button.clicked.connect(self.curveHelpRequested.emit)
         row.addStretch(1)
         row.addWidget(combo)
+        row.addWidget(help_button)
+        self.CurveAlgorithmHelpButton = help_button
         self.CurveAlgorithmCombo = combo
         self.InterpolationGroupBox.layout().insertLayout(0, row)
 

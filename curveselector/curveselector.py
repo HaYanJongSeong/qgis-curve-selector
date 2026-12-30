@@ -25,6 +25,7 @@ from qgis.gui import (QgsGui, QgsMapCanvasTracer, QgsMapToolCapture, QgsRubberBa
                       QgsSnapIndicator, QgsVertexMarker)
 
 from .curveselector_settings_dialog import CurveSelectorSettingsDialog
+from .curveselector_help_dialog import CurveAlgorithmHelpDialog
 from . import shortcut_utils as sc
 from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
 from .doc import doc_url, qgis_language
@@ -189,6 +190,8 @@ class CurveSelector:
         self.hasGeometriesCache = None
         self.allActions = []
         self.actionsByName = {}
+        self.curveHelpDialog = None
+        self.curveHelpAction = None
         self.first_start = None
 
     # noinspection PyMethodMayBeStatic
@@ -257,6 +260,13 @@ class CurveSelector:
         self.algorithmCombo.currentIndexChanged.connect(self.algorithmChanged)
         self.toolbar.addWidget(self.algorithmLabel)
         self.toolbar.addWidget(self.algorithmCombo)
+        self.curveHelpAction = QAction(QIcon(ICONS + "help_icon.svg"),
+                                       self.tr("곡선 알고리즘 안내 (Curve algorithms)"), main_window)
+        self.curveHelpAction.setObjectName("CurveSelectorCurveHelp")
+        self.curveHelpAction.setToolTip(self.tr("곡선 알고리즘 안내 (Curve algorithms)"))
+        self.curveHelpAction.setStatusTip(self.tr("곡선 알고리즘 안내 (Curve algorithms)"))
+        self.toolbar.addAction(self.curveHelpAction)
+        self.curveHelpAction.triggered.connect(self.openCurveHelp)
         self.iface.pluginHelpMenu().addAction(self.helpAction)
 
         self.settingsDialog = CurveSelectorSettingsDialog(self.actionsByName, main_window)
@@ -280,6 +290,7 @@ class CurveSelector:
         self.editButton.toggled.connect(self.editMode)
 
         dlg = self.settingsDialog
+        dlg.curveHelpRequested.connect(self.openCurveHelp)
         dlg.lineColorChange.connect(self.updateStyle)
         dlg.fillColorChange.connect(self.updateStyle)
         dlg.lineWidthChange.connect(self.updateStyle)
@@ -475,7 +486,42 @@ class CurveSelector:
         saveAlgorithm(str(value))
         self.updateCurve()
 
+    def _curveHelpParent(self):
+        settings = getattr(self, "settingsDialog", None)
+        if settings is not None and not sip.isdeleted(settings) and settings.isVisible():
+            return settings
+        return self.iface.mainWindow()
+
+    def openCurveHelp(self, *args):
+        """Open the per-algorithm animated help (modeless, one instance kept)."""
+        parent = self._curveHelpParent()
+        dialog = getattr(self, "curveHelpDialog", None)
+        if dialog is not None and not sip.isdeleted(dialog):
+            if dialog.parent() is not parent:
+                dialog.setParent(parent)
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+        dialog = CurveAlgorithmHelpDialog(parent)
+        dialog.finished.connect(self._curveHelpFinished)
+        self.curveHelpDialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _curveHelpFinished(self, *args):
+        dialog = getattr(self, "curveHelpDialog", None)
+        if dialog is not None and not sip.isdeleted(dialog):
+            dialog.deleteLater()
+        self.curveHelpDialog = None
+
     def restoreLastTool(self, *args):
+        dialog = getattr(self, "curveHelpDialog", None)
+        settings = getattr(self, "settingsDialog", None)
+        if (dialog is not None and not sip.isdeleted(dialog) and settings is not None
+                and not sip.isdeleted(settings) and dialog.parent() is settings):
+            dialog.close()
         self.updateState()
         if self.mapTool is self.customMapTool:
             default = self.toolButton.defaultAction()
@@ -523,6 +569,16 @@ class CurveSelector:
         for action in (self.accessParametersTab, self.accessShortcutsTab):
             self.iface.mainWindow().removeAction(action)
 
+        dialog = getattr(self, "curveHelpDialog", None)
+        if dialog is not None and not sip.isdeleted(dialog):
+            dialog.close()
+            dialog.deleteLater()
+        self.curveHelpDialog = None
+        action = getattr(self, "curveHelpAction", None)
+        if action is not None and not sip.isdeleted(action):
+            self.toolbar.removeAction(action)
+            action.deleteLater()
+        self.curveHelpAction = None
         self.iface.mainWindow().removeToolBar(self.toolbar)
         self.toolbar.deleteLater()
         self.settingsDialog.cleanup()

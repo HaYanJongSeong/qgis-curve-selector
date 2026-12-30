@@ -18,6 +18,8 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 
 설정 대화상자(단축키 `P`)의 **Interpolation** 그룹에서 고릅니다. 고른 값은 저장되고, 다음에 도구를 켤 때 그대로 쓰입니다.
 
+툴바 오른쪽의 **?** 버튼(또는 설정 대화상자 알고리즘 옆의 **?**)을 누르면 **곡선 알고리즘 안내** 창이 열립니다. 11개 알고리즘마다 곡선이 그려지는 모습을 담은 GIF 애니메이션, 한국어 (English) 설명, 원 출처가 보입니다.
+
 | 알고리즘 | 특징 |
 |---|---|
 | Catmull-Rom | 클릭한 점을 지나는 centripetal Catmull-Rom 스플라인(기본값, 원래 엔진) |
@@ -61,6 +63,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 - 곡선 위에 일정 간격으로 점 배치(포인트 레이어)
 - 꼭짓점 최대 간격(밀도)과 장력(tension) 조절
 - 단축키·선 스타일·색 지정
+- 곡선 알고리즘 안내 창: 알고리즘별 GIF 애니메이션 미리보기 + 한국어 (English) 설명 + 출처
 - 프랑스어/영어 인터페이스와 도움말
 
 ## 설치
@@ -103,6 +106,8 @@ Fork of Catmull-Digitize 1.1 — Copyright (C) 2026 Sébastien Poudroux (Kheper 
 ## English
 
 CurveSelector is a QGIS plugin to digitize lines and polygons mixing **smooth curves and straight lines with a single tool**. Curves pass through every clicked point; hold <kbd>Ctrl</kbd> while clicking to place a cusp node (sharp corner).
+
+Click the **?** button at the end of the toolbar (or next to the algorithm in the settings dialog) to open the **Curve algorithm help**: for each of the 11 algorithms it shows an animated GIF of the curve being drawn, a Korean (English) description and the original source.
 
 Pick the curve algorithm in the settings dialog (shortcut `P`):
 

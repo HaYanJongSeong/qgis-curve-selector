@@ -6,7 +6,10 @@ straight lines with a single tool**.
 
 Curves pass through every clicked point; hold <kbd>Ctrl</kbd> while clicking to
 place a cusp node (sharp corner). Eleven curve algorithms are available in the
-toolbar selector and in the settings dialog (*Settings...*, shortcut `P`):
+toolbar selector and in the settings dialog (*Settings...*, shortcut `P`).
+The **?** button at the end of the toolbar (or next to the algorithm in the
+settings dialog) opens the **Curve algorithm help**: an animated GIF preview
+of each algorithm being drawn, a Korean (English) description and its source:
 
 - **Catmull-Rom**: centripetal Catmull-Rom spline (original engine, default)
 - **Bézier**: click-only 3-point arc style: 3 consecutive clicks are start / a point the curve passes through / end (quadratic Bézier through them); after the first arc each new arc reuses the end point and needs 2 more clicks — same click rhythm as QGIS "Digitize with Curve", drawn as Bézier. An incomplete tail is joined straight.
@@ -30,6 +33,7 @@ toolbar selector and in the settings dialog (*Settings...*, shortcut `P`):
 - points at a regular spacing along a curve (point layers)
 - regular vertex density (maximum distance between vertices), adjustable tension
 - customizable keyboard shortcuts, line style and colours
+- per-algorithm animated GIF previews with Korean (English) descriptions and sources (help dialog)
 - French and English interface and user guide sources
 
 Compatible with **QGIS 3.30+ and QGIS 4** (Qt5 and Qt6). No new external dependency
