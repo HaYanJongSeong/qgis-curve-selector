@@ -359,6 +359,14 @@ def _hermite_points(P0, P1, D0, D1, count):
     return pts
 
 
+def _hermite_pair(A, B, D0, D1, samples, max_spacing):
+    """Sample a cubic Hermite node pair, forcing the exact end points."""
+    def evaluate(count):
+        return _hermite_points(A, B, D0, D1, count)
+
+    return _sample_span(evaluate, A, B, samples, max_spacing)
+
+
 def _dist(a, b):
     return float(np.hypot(b[0] - a[0], b[1] - a[1]))
 
@@ -415,6 +423,21 @@ def _akima_tangents(P, closed=False):
     return tangents
 
 
+def _akima_pair(P, tangents, i, j, samples, max_spacing):
+    """Sample the Akima node pair i -> j with the derivatives derived from `tangents`."""
+    A, B = P[i], P[j]
+    h = _dist(A, B)
+    D0 = h * tangents[i]
+    D1 = h * tangents[j]
+
+    def evaluate(count):
+        if h <= 1e-12:
+            return _linear(A, B, count)
+        return _hermite_points(A, B, D0, D1, count)
+
+    return _sample_span(evaluate, A, B, samples, max_spacing)
+
+
 def _akima_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
@@ -422,21 +445,8 @@ def _akima_run(P, samples, max_spacing, closed=False):
         return []
     tangents = _akima_tangents(P, closed)
     pairs = n if closed else n - 1
-    segs = []
-    for i in range(pairs):
-        j = (i + 1) % n
-        A, B = P[i], P[j]
-        h = _dist(A, B)
-        D0 = h * tangents[i]
-        D1 = h * tangents[j]
-
-        def evaluate(count, A=A, B=B, D0=D0, D1=D1, h=h):
-            if h <= 1e-12:
-                return _linear(A, B, count)
-            return _hermite_points(A, B, D0, D1, count)
-
-        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
-    return segs
+    return [_akima_pair(P, tangents, i, (i + 1) % n, samples, max_spacing)
+            for i in range(pairs)]
 
 
 # ---- Kochanek-Bartels (TCB) -------------------------------------------------
@@ -471,15 +481,9 @@ def _tcb_run(P, tension, samples, max_spacing, closed=False):
         return []
     tangents = _tcb_tangents(P, tension, closed)
     pairs = n if closed else n - 1
-    segs = []
-    for i in range(pairs):
-        j = (i + 1) % n
-        A, B = P[i], P[j]
-        D0, D1 = tangents[i], tangents[j]
-        segs.append(_sample_span(lambda count, A=A, B=B, D0=D0, D1=D1:
-                                 _hermite_points(A, B, D0, D1, count),
-                                 A, B, samples, max_spacing))
-    return segs
+    return [_hermite_pair(P[i], P[(i + 1) % n], tangents[i], tangents[(i + 1) % n],
+                          samples, max_spacing)
+            for i in range(pairs)]
 
 
 # ---- Fritsch-Carlson monotone cubic (PCHIP) --------------------------------
@@ -554,11 +558,8 @@ def _pchip_closed_tangents(values, h):
     return m
 
 
-def _pchip_run(P, samples, max_spacing, closed=False):
-    P = np.asarray(P, dtype=float)
+def _pchip_tangent_data(P, closed):
     n = len(P)
-    if n < 2:
-        return []
     if closed:
         h = np.array([_dist(P[i], P[(i + 1) % n]) for i in range(n)])
         tangents = np.column_stack([_pchip_closed_tangents(P[:, 0], h),
@@ -567,21 +568,31 @@ def _pchip_run(P, samples, max_spacing, closed=False):
         h = np.array([_dist(P[i], P[i + 1]) for i in range(n - 1)])
         tangents = np.column_stack([_pchip_open_tangents(P[:, 0], h),
                                     _pchip_open_tangents(P[:, 1], h)])
+    return h, tangents
+
+
+def _pchip_pair(A, B, D0, D1, hi, samples, max_spacing):
+    def evaluate(count):
+        if hi <= 1e-12:
+            return _linear(A, B, count)
+        return _hermite_points(A, B, D0, D1, count)
+
+    return _sample_span(evaluate, A, B, samples, max_spacing)
+
+
+def _pchip_run(P, samples, max_spacing, closed=False):
+    P = np.asarray(P, dtype=float)
+    n = len(P)
+    if n < 2:
+        return []
+    h, tangents = _pchip_tangent_data(P, closed)
     pairs = n if closed else n - 1
     segs = []
     for i in range(pairs):
         j = (i + 1) % n
-        A, B = P[i], P[j]
         hi = float(h[i])
-        D0 = hi * tangents[i]
-        D1 = hi * tangents[j]
-
-        def evaluate(count, A=A, B=B, D0=D0, D1=D1, hi=hi):
-            if hi <= 1e-12:
-                return _linear(A, B, count)
-            return _hermite_points(A, B, D0, D1, count)
-
-        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
+        segs.append(_pchip_pair(P[i], P[j], hi * tangents[i], hi * tangents[j], hi,
+                                samples, max_spacing))
     return segs
 
 
@@ -613,6 +624,22 @@ def _natural_second_derivatives(P, closed=False):
     return _solve_control_points(A, rhs)
 
 
+def _natural_pair(A, B, Mi, Mj, samples, max_spacing):
+    def evaluate(count):
+        count = max(2, int(count))
+        u = np.linspace(0.0, 1.0, count).reshape(count, 1)
+        ui = 1.0 - u
+        pts = (Mi * (ui ** 3) / 6.0 + Mj * (u ** 3) / 6.0
+               + (A - Mi / 6.0) * ui + (B - Mj / 6.0) * u)
+        if not np.all(np.isfinite(pts)):
+            return _linear(A, B, count)
+        pts[0] = A
+        pts[-1] = B
+        return pts
+
+    return _sample_span(evaluate, A, B, samples, max_spacing)
+
+
 def _natural_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
@@ -620,26 +647,8 @@ def _natural_run(P, samples, max_spacing, closed=False):
         return []
     M = _natural_second_derivatives(P, closed)
     pairs = n if closed else n - 1
-    segs = []
-    for i in range(pairs):
-        j = (i + 1) % n
-        A, B = P[i], P[j]
-        Mi, Mj = M[i], M[j]
-
-        def evaluate(count, A=A, B=B, Mi=Mi, Mj=Mj):
-            count = max(2, int(count))
-            u = np.linspace(0.0, 1.0, count).reshape(count, 1)
-            ui = 1.0 - u
-            pts = (Mi * (ui ** 3) / 6.0 + Mj * (u ** 3) / 6.0
-                   + (A - Mi / 6.0) * ui + (B - Mj / 6.0) * u)
-            if not np.all(np.isfinite(pts)):
-                return _linear(A, B, count)
-            pts[0] = A
-            pts[-1] = B
-            return pts
-
-        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
-    return segs
+    return [_natural_pair(P[i], P[(i + 1) % n], M[i], M[(i + 1) % n], samples, max_spacing)
+            for i in range(pairs)]
 
 
 # ---- Chaikin corner cutting -------------------------------------------------
@@ -687,6 +696,21 @@ def _chaikin_dense(P, closed, iterations=5):
     return pts, params
 
 
+def _chaikin_closed_evaluator(P, dense=None, params=None):
+    n = len(P)
+    if dense is None or params is None:
+        dense, params = _chaikin_dense(P, True, 5)
+    ext_t = np.concatenate(([params[-1] - n], params, [params[0] + n]))
+    ext_p = np.vstack((dense[-1], dense, dense[0]))
+
+    def eval_t(ts):
+        x = np.interp(ts, ext_t, ext_p[:, 0])
+        y = np.interp(ts, ext_t, ext_p[:, 1])
+        return np.column_stack((x, y))
+
+    return eval_t
+
+
 def _chaikin_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
@@ -694,13 +718,7 @@ def _chaikin_run(P, samples, max_spacing, closed=False):
         return []
     dense, params = _chaikin_dense(P, closed, 5)
     if closed:
-        ext_t = np.concatenate(([params[-1] - n], params, [params[0] + n]))
-        ext_p = np.vstack((dense[-1], dense, dense[0]))
-
-        def eval_t(ts):
-            x = np.interp(ts, ext_t, ext_p[:, 0])
-            y = np.interp(ts, ext_t, ext_p[:, 1])
-            return np.column_stack((x, y))
+        eval_t = _chaikin_closed_evaluator(P, dense, params)
 
         def boundary(t):
             return eval_t(np.array([t]))[0]
@@ -750,21 +768,28 @@ def _bspline_basis(t):
             t3 / 6.0)
 
 
+def _bspline_closed_eval(P):
+    n = len(P)
+
+    def eval_us(us):
+        us = np.asarray(us, dtype=float)
+        base = np.floor(us).astype(int)
+        t = us - base
+        idx = base % n
+        b0, b1, b2, b3 = _bspline_basis(t)
+        return (b0[:, None] * P[idx] + b1[:, None] * P[(idx + 1) % n]
+                + b2[:, None] * P[(idx + 2) % n] + b3[:, None] * P[(idx + 3) % n])
+
+    return eval_us
+
+
 def _bspline_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
     if n < 2:
         return []
     if closed:
-        def eval_us(us):
-            us = np.asarray(us, dtype=float)
-            base = np.floor(us).astype(int)
-            t = us - base
-            idx = base % n
-            b0, b1, b2, b3 = _bspline_basis(t)
-            pts = (b0[:, None] * P[idx] + b1[:, None] * P[(idx + 1) % n]
-                   + b2[:, None] * P[(idx + 2) % n] + b3[:, None] * P[(idx + 3) % n])
-            return pts
+        eval_us = _bspline_closed_eval(P)
 
         segs = []
         for i in range(n):
@@ -1015,6 +1040,34 @@ def _clothoid_path(A, B, theta0, theta1):
     return pts, u
 
 
+def _clothoid_pair(A, B, theta0, theta1, samples, max_spacing):
+    chord = B - A
+    D = float(np.hypot(chord[0], chord[1]))
+    if D <= 1e-12:
+        def evaluate_dup(count):
+            return _linear(A, B, count)
+
+        return _sample_span(evaluate_dup, A, B, samples, max_spacing)
+    path = _clothoid_path(A, B, theta0, theta1)
+    if path is None:
+        T0 = np.array([math.cos(theta0), math.sin(theta0)]) * D
+        T1 = np.array([math.cos(theta1), math.sin(theta1)]) * D
+
+        def evaluate(count):
+            return _hermite_points(A, B, T0, T1, count)
+    else:
+        dense, u = path
+
+        def evaluate(count):
+            count = max(2, int(count))
+            us = np.linspace(0.0, 1.0, count)
+            x = np.interp(us, u, dense[:, 0])
+            y = np.interp(us, u, dense[:, 1])
+            return np.column_stack((x, y))
+
+    return _sample_span(evaluate, A, B, samples, max_spacing)
+
+
 def _clothoid_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
@@ -1022,39 +1075,9 @@ def _clothoid_run(P, samples, max_spacing, closed=False):
         return []
     angles = _clothoid_tangent_angles(P, closed)
     pairs = n if closed else n - 1
-    segs = []
-    for i in range(pairs):
-        j = (i + 1) % n
-        A, B = P[i], P[j]
-        chord = B - A
-        D = float(np.hypot(chord[0], chord[1]))
-        if D <= 1e-12:
-            def evaluate_dup(count, A=A, B=B):
-                return _linear(A, B, count)
-
-            segs.append(_sample_span(evaluate_dup, A, B, samples, max_spacing))
-            continue
-        path = _clothoid_path(A, B, angles[i], angles[j])
-        if path is None:
-            T0 = np.array([math.cos(angles[i]), math.sin(angles[i])]) * D
-            T1 = np.array([math.cos(angles[j]), math.sin(angles[j])]) * D
-
-            def evaluate_fallback(count, A=A, B=B, T0=T0, T1=T1):
-                return _hermite_points(A, B, T0, T1, count)
-
-            evaluate = evaluate_fallback
-        else:
-            dense, u = path
-
-            def evaluate(count, dense=dense, u=u):
-                count = max(2, int(count))
-                us = np.linspace(0.0, 1.0, count)
-                x = np.interp(us, u, dense[:, 0])
-                y = np.interp(us, u, dense[:, 1])
-                return np.column_stack((x, y))
-
-        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
-    return segs
+    return [_clothoid_pair(P[i], P[(i + 1) % n], angles[i], angles[(i + 1) % n],
+                           samples, max_spacing)
+            for i in range(pairs)]
 
 
 def _interpolate_new_algorithm(P, tension, samples, max_spacing, closed, algorithm):
@@ -1108,6 +1131,17 @@ def _qgis_nurbs_value(ctrl, degree, knots, u):
     return _de_boor(span, u, ctrl, degree, knots)
 
 
+def _nurbs_qgis_segment(ctrl, degree, knots, a, b, samples, max_spacing):
+    def evaluate(count):
+        count = max(2, int(count))
+        us = np.linspace(a, b, count)
+        pts = np.empty((count, 2), dtype=float)
+        for j, u in enumerate(us):
+            pts[j] = _qgis_nurbs_value(ctrl, degree, knots, float(u))
+        return pts
+    return _sample_with_max_spacing(evaluate, samples, max_spacing)
+
+
 def _interpolate_nurbs_qgis(P, samples, max_spacing, closed=False):
     """
     NURBS as QGIS 4 does it ("Digitize with NURBS Curve"): the clicked points are the
@@ -1128,21 +1162,11 @@ def _interpolate_nurbs_qgis(P, samples, max_spacing, closed=False):
     degree, knots = _qgis_nurbs_setup(ctrl)
     knots = list(knots)
 
-    def make_eval(a, b):
-        def evaluate(count):
-            count = max(2, int(count))
-            us = np.linspace(a, b, count)
-            pts = np.empty((count, 2), dtype=float)
-            for j, u in enumerate(us):
-                pts[j] = _qgis_nurbs_value(ctrl, degree, knots, float(u))
-            return pts
-        return evaluate
-
     result = []
     for i in range(pairs):
         a = float(i) / float(pairs)
         b = float(i + 1) / float(pairs)
-        result.append(_sample_with_max_spacing(make_eval(a, b), samples, max_spacing))
+        result.append(_nurbs_qgis_segment(ctrl, degree, knots, a, b, samples, max_spacing))
     # force the exact end points (clamped NURBS already starts/ends at the first/last control point)
     result[0][0] = ctrl[0]
     result[-1][-1] = ctrl[-1]
@@ -1336,6 +1360,118 @@ def join(segs):
             if not out or out[-1] != p:
                 out.append(p)
     return out
+
+
+def closing_segment(nodes, tension, samples, max_spacing=None, algorithm=DEFAULT_ALGORITHM):
+    """
+    Last (closing) segment of segments(nodes, ..., closed=True).
+
+    The segment is computed directly without sampling the other segments when the curve has
+    no break (cusp or trace). With breaks the full closed computation is reused.
+    """
+    algorithm = _resolve_algorithm(algorithm)
+    n = len(nodes)
+    if n < 2:
+        return None
+    breaks = [i for i in range(n) if nodes[i].cusp or nodes[i].trace
+              or nodes[(i + 1) % n].trace]
+    if breaks:
+        segs = segments(nodes, tension, samples, closed=True, max_spacing=max_spacing,
+                        algorithm=algorithm)
+        return segs[-1] if segs else None
+    if n == 2:
+        return np.array([nodes[1].xy(), nodes[0].xy()], dtype=float)
+    P = np.asarray([nd.xy() for nd in nodes], dtype=float)
+    if algorithm == ALGORITHM_CATMULL_ROM:
+        i = n - 1
+        return _curve_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n],
+                              tension, samples, max_spacing)
+    if algorithm == ALGORITHM_BEZIER:
+        if n % 2 == 0:
+            _, closing = _bezier_arc_segments(P[n - 2], P[n - 1], P[0], samples, max_spacing)
+            return closing
+        if max_spacing and max_spacing > 0:
+            return _linear_samples(P[n - 1], P[0], samples, max_spacing)
+        return np.array([P[n - 1], P[0]], dtype=float)
+    if algorithm == ALGORITHM_NURBS:
+        ctrl = np.vstack([P, P[:1]])
+        degree, knots = _qgis_nurbs_setup(ctrl)
+        closing = _nurbs_qgis_segment(ctrl, degree, list(knots),
+                                      float(n - 1) / float(n), 1.0, samples, max_spacing)
+        closing[-1] = ctrl[-1]
+        return closing
+    if algorithm == ALGORITHM_AKIMA:
+        tangents = _akima_tangents(P, closed=True)
+        return _akima_pair(P, tangents, n - 1, 0, samples, max_spacing)
+    if algorithm == ALGORITHM_ARC3:
+        if n % 2 == 0:
+            _, closing = _arc3_two_segments(P[n - 2], P[n - 1], P[0], samples, max_spacing)
+            return closing
+        return _linear_samples(P[n - 1], P[0], samples, max_spacing)
+    if algorithm == ALGORITHM_CHAIKIN:
+        eval_t = _chaikin_closed_evaluator(P)
+        t0, t1 = float(n - 1), float(n)
+        s0, s1 = eval_t(np.array([t0]))[0], eval_t(np.array([t1]))[0]
+
+        def evaluate_ch(count, t0=t0, t1=t1, eval_t=eval_t):
+            count = max(2, int(count))
+            return eval_t(np.linspace(t0, t1, count))
+
+        closing = _sample_span(evaluate_ch, s0, s1, samples, max_spacing)
+        closing[-1] = eval_t(np.array([0.0]))[0]
+        return closing
+    if algorithm == ALGORITHM_TCB:
+        tangents = _tcb_tangents(P, tension, closed=True)
+        return _hermite_pair(P[n - 1], P[0], tangents[n - 1], tangents[0],
+                             samples, max_spacing)
+    if algorithm == ALGORITHM_PCHIP:
+        h, tangents = _pchip_tangent_data(P, closed=True)
+        hi = float(h[n - 1])
+        return _pchip_pair(P[n - 1], P[0], hi * tangents[n - 1], hi * tangents[0],
+                           hi, samples, max_spacing)
+    if algorithm == ALGORITHM_NATURAL:
+        M = _natural_second_derivatives(P, closed=True)
+        return _natural_pair(P[n - 1], P[0], M[n - 1], M[0], samples, max_spacing)
+    if algorithm == ALGORITHM_BSPLINE:
+        eval_us = _bspline_closed_eval(P)
+        u0, u1 = float(n - 1), float(n)
+        s0, s1 = eval_us(np.array([u0]))[0], eval_us(np.array([u1]))[0]
+
+        def evaluate_bs(count, u0=u0, u1=u1, eval_us=eval_us):
+            count = max(2, int(count))
+            return eval_us(np.linspace(u0, u1, count))
+
+        closing = _sample_span(evaluate_bs, s0, s1, samples, max_spacing)
+        closing[-1] = eval_us(np.array([0.0]))[0]
+        return closing
+    if algorithm == ALGORITHM_CLOTHOID:
+        angles = _clothoid_tangent_angles(P, closed=True)
+        return _clothoid_pair(P[n - 1], P[0], angles[n - 1], angles[0],
+                              samples, max_spacing)
+    return None
+
+
+def preview_parts(nodes, clicked_count, tension, samples, polygon=False, max_spacing=None,
+                  algorithm=DEFAULT_ALGORITHM):
+    """
+    Solid (validated) and dotted (preview) point lists of the drawing tool.
+
+    `nodes` are the clicked nodes plus the cursor node when it differs from the last click;
+    `clicked_count` is the number of clicked nodes. For a polygon with at least 3 clicked
+    nodes the closing preview segment of the closed curve is appended to the dotted part.
+    """
+    segs = segments(nodes, tension, samples, max_spacing=max_spacing, algorithm=algorithm)
+    fixed = clicked_count - 1 if clicked_count >= 2 else 0
+    solid = join(segs[:fixed]) or ([nodes[0].xy()] if nodes else [])
+    temp = join(segs[fixed:])
+    if polygon and clicked_count >= 3:
+        closing = closing_segment(nodes, tension, samples, max_spacing=max_spacing,
+                                  algorithm=algorithm)
+        if closing is not None:
+            temp = join([temp, closing])
+    elif polygon and temp:
+        temp = temp + [nodes[0].xy()]
+    return solid, temp
 
 
 def sample_along(points, spacing, closed=False):

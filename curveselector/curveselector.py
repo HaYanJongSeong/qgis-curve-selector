@@ -29,7 +29,7 @@ from .curveselector_help_dialog import CurveAlgorithmHelpDialog
 from . import shortcut_utils as sc
 from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
 from .doc import doc_url, qgis_language
-from .spline import Node, segments, join, sample_along
+from .spline import Node, segments, join, sample_along, preview_parts
 
 # Set to True to get debug messages in the "CurveSelector" tab of the log panel
 DEBUG = False
@@ -1039,21 +1039,11 @@ class CurveSelectorTool(QgsMapToolCapture):
             nodes = list(self.nodes)
             if self.cursorPoint is not None and not self._isSamePoint(self.cursorPoint, nodes[-1]):
                 nodes.append(Node(self.cursorPoint.x(), self.cursorPoint.y(), trace=self.cursorTrace))
-            segs = self._segments(nodes)
-            # solid: segments up to the last clicked node;
-            # dotted: the preview from the last clicked node to the cursor
-            fixed = self._finalCount(self.nodes)
-            solid = join(segs[:fixed]) or [self.nodes[0].xy()]
-            temp = join(segs[fixed:])
-            if polygon and n >= 3:
-                # dotted closing preview: sample the closed curve so the segment that
-                # closes the ring is drawn curved, like the polygon it will become
-                closed_segs = self._segments(nodes, closed=True)
-                closing = closed_segs[-1] if closed_segs else None
-                if closing is not None:
-                    temp = join([temp, closing])
-            elif polygon and temp:
-                temp = temp + [self.nodes[0].xy()]
+            # solid: segments up to the last clicked node; dotted: preview from the last
+            # clicked node to the cursor, plus the polygon closing segment
+            solid, temp = preview_parts(nodes, n, self.tension(), self.samples(), polygon=polygon,
+                                        max_spacing=self.maxVertexSpacing(),
+                                        algorithm=loadAlgorithm())
             self._setPoints(self.rubberBand, solid, geometry_type)
             self._setPoints(self.tempRubberBand, temp, geometry_type)
         if n and self.methodName() == METHOD_POINTS:
