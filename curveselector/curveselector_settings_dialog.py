@@ -283,7 +283,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                         self.tr("원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D "
                                 "(Original Catmull-Digitize by Sébastien Poudroux / Kheper 3D)"), box)
         self.WebsiteLink.setParent(box)
-        self.WebsiteLink.setText('<a href="https://kheper3d.com">kheper3d.com</a>')
+        self.WebsiteLink.setText('<a href="https://github.com/HaYanJongSeong/qgis-curve-selector">github.com/HaYanJongSeong/qgis-curve-selector</a>')
         self.WebsiteLink.setOpenExternalLinks(True)
         copyright_label = QLabel(self.tr("© 2026 Seong (HaYanJongSeong) — CurveSelector 수정 부분 / "
                                          "원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D; "

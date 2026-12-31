@@ -2457,7 +2457,7 @@
                 </font>
                </property>
                <property name="text">
-                <string notr="true">&lt;a href=&quot;https://kheper3d.com&quot; style=&quot;color:#0000ff;text-decoration:none;&quot;&gt;https://kheper3d.com&lt;/a&gt;</string>
+                <string notr="true">&lt;a href=&quot;https://github.com/HaYanJongSeong/qgis-curve-selector&quot; style=&quot;color:#0000ff;text-decoration:none;&quot;&gt;github.com/HaYanJongSeong/qgis-curve-selector&lt;/a&gt;</string>
                </property>
                <property name="alignment">
                 <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
