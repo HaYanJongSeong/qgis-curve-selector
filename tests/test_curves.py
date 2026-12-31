@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Offline tests for the CurveSelector curve engine (no QGIS needed).
 
 Run with: python3 tests/test_curves.py
@@ -534,7 +533,7 @@ class TestPolygonClosedCapture(unittest.TestCase):
         joins the closed-spline closing segment after the cursor preview."""
         clicked = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
         cursor = (0.0, 10.0)
-        preview = [spline.Node(x, y) for x, y in clicked + [cursor]]
+        preview = [spline.Node(x, y) for x, y in [*clicked, cursor]]
         for alg in spline.ALGORITHMS:
             with self.subTest(algorithm=alg):
                 open_segs = spline.segments(preview, 0.5, 12, algorithm=alg)
@@ -574,7 +573,7 @@ class TestReshapeTransferHelpers(unittest.TestCase):
             self.difference_result = difference_result
 
         def difference(self, other):
-            return self.difference_result if self.difference_result is not None else FakeGeometry()
+            return self.difference_result if self.difference_result is not None else type(self)()
 
         def area(self):
             return self.area_value

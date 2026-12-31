@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Keyboard shortcut helpers (Qt5 / Qt6).
@@ -20,16 +19,17 @@ shortcuts for the digitizing helpers (e.g. hold Ctrl to create a cusp node), so
 they are stored in our own QgsSettings key and read back from there.
 """
 
-from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QKeySequence
 from qgis.core import QgsSettings
 from qgis.gui import QgsGui
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QKeySequence
 
 ACTION_PREFIX = "CurveSelector - "
 MODIFIER_SETTINGS_KEY = "curveselector/modifierShortcuts/{}"
 
 MODIFIER_KEYS = (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt)
-KEY_TO_MODIFIER = {Qt.Key.Key_Control: Qt.KeyboardModifier.ControlModifier, Qt.Key.Key_Shift: Qt.KeyboardModifier.ShiftModifier,
+KEY_TO_MODIFIER = {Qt.Key.Key_Control: Qt.KeyboardModifier.ControlModifier,
+                   Qt.Key.Key_Shift: Qt.KeyboardModifier.ShiftModifier,
                    Qt.Key.Key_Alt: Qt.KeyboardModifier.AltModifier}
 
 # Keys sent by the numeric keypad when NumLock is active and Shift is held
@@ -74,7 +74,8 @@ def is_modifier_only(text):
         return False
     # "Ctrl+", "Ctrl+Shift+" (or "⌃⇧" on macOS): only made of modifier texts
     pieces = [modifier_text(mod) for mod in
-              (Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.AltModifier, Qt.KeyboardModifier.MetaModifier)]
+              (Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier,
+               Qt.KeyboardModifier.AltModifier, Qt.KeyboardModifier.MetaModifier)]
     pieces = sorted((p for p in pieces if p), key=len, reverse=True)
     rest = text
     while rest:
@@ -124,9 +125,11 @@ def sequence_from_event(event):
     if key in MODIFIER_KEYS:
         return modifiers_sequence(key, modifiers).toString(QKeySequence.SequenceFormat.NativeText)
     if key in NUMPAD_KEYS:
-        text = QKeySequence(enum_value(modifiers & ~Qt.KeyboardModifier.KeypadModifier) | key).toString(QKeySequence.SequenceFormat.NativeText)
+        seq = QKeySequence(enum_value(modifiers & ~Qt.KeyboardModifier.KeypadModifier) | key)
+        text = seq.toString(QKeySequence.SequenceFormat.NativeText)
         return text.replace("Num+", "")
-    return QKeySequence(key | translate_modifiers(modifiers, event.text())).toString(QKeySequence.SequenceFormat.NativeText)
+    seq = QKeySequence(key | translate_modifiers(modifiers, event.text()))
+    return seq.toString(QKeySequence.SequenceFormat.NativeText)
 
 
 # --- reading / writing the shortcut of one of our actions -------------------------

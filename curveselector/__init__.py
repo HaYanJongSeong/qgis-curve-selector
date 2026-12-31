@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Plugin entry point: makes the plugin known to QGIS.

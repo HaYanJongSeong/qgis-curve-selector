@@ -62,7 +62,7 @@ def check(meta):
     for key in ("homepage", "tracker", "repository"):
         value = meta.get(key, "")
         if not value.startswith("https://") or "TODO" in value:
-            errors.append("metadata.txt: '%s' must be a real public https link (now: %s)" % (key, value))
+            errors.append(f"metadata.txt: '{key}' must be a real public https link (now: {value})")
     for name in FILES:
         if not os.path.exists(os.path.join(PLUGIN_DIR, name)):
             errors.append("missing file: " + name)
@@ -82,7 +82,7 @@ def main():
         print("Release NOT built:\n  - " + "\n  - ".join(errors))
         return 1
     os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
-    target = os.path.join(ROOT, "dist", "CurveSelector-%s.zip" % meta["version"])
+    target = os.path.join(ROOT, "dist", f"CurveSelector-{meta['version']}.zip")
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for name in FILES:
             rel = os.path.join(PACKAGE, name)
@@ -100,7 +100,7 @@ def main():
                     rel = os.path.relpath(path, PLUGIN_DIR).replace(os.sep, "/")
                     zf.write(path, PACKAGE + "/" + rel)
     size = os.path.getsize(target) / 1e6
-    print("Built %s (%.1f MB)" % (target, size))
+    print(f"Built {target} ({size:.1f} MB)")
     if size > 25:
         print("WARNING: the official repository refuses packages over 25 MB")
     return 0

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Curve engine: Catmull-Rom, cubic Bezier and NURBS (interpolating B-spline).
@@ -43,7 +42,6 @@ import math
 from functools import lru_cache
 
 import numpy as np
-
 
 # Curve algorithm identifiers (also used in QgsSettings and the UI combo box)
 ALGORITHM_CATMULL_ROM = "catmull-rom"
@@ -110,7 +108,7 @@ def normalize_algorithm(algorithm):
     try:
         return _ALGORITHM_ALIASES[value]
     except KeyError:
-        raise ValueError("Unknown curve algorithm: {!r}".format(algorithm)) from None
+        raise ValueError(f"Unknown curve algorithm: {algorithm!r}") from None
 
 
 def _resolve_algorithm(algorithm):
@@ -122,7 +120,7 @@ def _resolve_algorithm(algorithm):
 
 
 class Node:
-    __slots__ = ("x", "y", "cusp", "trace", "hr", "hl")
+    __slots__ = ("cusp", "hl", "hr", "trace", "x", "y")
 
     def __init__(self, x, y, cusp=False, trace=None, hr=None, hl=None):
         self.x = float(x)
@@ -421,7 +419,7 @@ def _akima_tangents(P, closed=False):
         s_m2 = s_m1.copy()
         s_n1 = s_m1.copy()
         s_n2 = s_m1.copy()
-    ext = [s_m2, s_m1] + slopes + [s_n1, s_n2]
+    ext = [s_m2, s_m1, *slopes, s_n1, s_n2]
     tangents = []
     for i in range(n):
         d_m2, d_m1, d_0, d_p1 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
@@ -515,10 +513,7 @@ def _pchip_open_tangents(values, h):
     h0, h1 = h[0], h[1]
     d0, d1 = delta[0], delta[1]
     if h0 > 1e-12:
-        if h1 > 1e-12:
-            m0 = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1)
-        else:
-            m0 = d0
+        m0 = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1) if h1 > 1e-12 else d0
         if d0 == 0.0 or m0 * d0 <= 0.0:
             m0 = 0.0
         elif d0 * d1 < 0.0 and abs(m0) > 3.0 * abs(d0):
@@ -527,10 +522,7 @@ def _pchip_open_tangents(values, h):
     hl, hp = h[-1], h[-2]
     dl, dp = delta[-1], delta[-2]
     if hl > 1e-12:
-        if hp > 1e-12:
-            mn = ((2.0 * hl + hp) * dl - hl * dp) / (hl + hp)
-        else:
-            mn = dl
+        mn = ((2.0 * hl + hp) * dl - hl * dp) / (hl + hp) if hp > 1e-12 else dl
         if dl == 0.0 or mn * dl <= 0.0:
             mn = 0.0
         elif dl * dp < 0.0 and abs(mn) > 3.0 * abs(dl):
@@ -949,14 +941,14 @@ def _clothoid_solve_b(theta0, theta1, chord):
     phi = math.atan2(v[1], v[0])
     b = 0.0
     for _ in range(20):
-        I, J = _clothoid_integral_pair(theta0, delta, b)
-        if abs(I) <= 1e-14:
+        mean_e, mean_deriv = _clothoid_integral_pair(theta0, delta, b)
+        if abs(mean_e) <= 1e-14:
             break
-        err = math.atan2(I.imag, I.real) - phi
+        err = math.atan2(mean_e.imag, mean_e.real) - phi
         err = math.atan2(math.sin(err), math.cos(err))
         if abs(err) < 1e-10:
             break
-        deriv = (J / I).imag
+        deriv = (mean_deriv / mean_e).imag
         if abs(deriv) < 1e-12:
             break
         step = err / deriv
@@ -965,11 +957,11 @@ def _clothoid_solve_b(theta0, theta1, chord):
         b -= step
         if abs(b) > 1e4:
             break
-    I, _ = _clothoid_integral_pair(theta0, delta, b)
-    if abs(I) > 1e-14:
-        err = math.atan2(I.imag, I.real) - phi
+    mean_e, _ = _clothoid_integral_pair(theta0, delta, b)
+    if abs(mean_e) > 1e-14:
+        err = math.atan2(mean_e.imag, mean_e.real) - phi
         err = math.atan2(math.sin(err), math.cos(err))
-        if abs(err) < 1e-6 and (I.real * v[0] + I.imag * v[1]) > 0:
+        if abs(err) < 1e-6 and (mean_e.real * v[0] + mean_e.imag * v[1]) > 0:
             return b
     # Robust fallback: bracket the root closest to zero on a coarse grid
     u = _CLOTHOID_U
@@ -993,9 +985,8 @@ def _clothoid_solve_b(theta0, theta1, chord):
                     flo = fm
             b2 = 0.5 * (lo + hi)
             Ic = _clothoid_integral(theta0, delta, b2)
-            if Ic.real * v[0] + Ic.imag * v[1] > 0.0:
-                if best is None or abs(b2) < abs(best):
-                    best = b2
+            if Ic.real * v[0] + Ic.imag * v[1] > 0.0 and (best is None or abs(b2) < abs(best)):
+                best = b2
     return best
 
 
@@ -1329,7 +1320,7 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
                   or (nodes[(i + 1) % n].trace)]
         if not breaks:
             if algorithm == ALGORITHM_BEZIER:
-                return _bezier_run_nodes(list(nodes) + [nodes[0].clone()], samples, max_spacing)
+                return _bezier_run_nodes([*list(nodes), nodes[0].clone()], samples, max_spacing)
             return interpolate_run([nd.xy() for nd in nodes], tension, samples, closed=True,
                                    max_spacing=max_spacing, algorithm=algorithm)
         # rotate so the sequence starts (and ends) on a break, then treat as open
@@ -1481,7 +1472,7 @@ def preview_parts(nodes, clicked_count, tension, samples, polygon=False, max_spa
         if closing is not None:
             temp = join([temp, closing])
     elif polygon and temp:
-        temp = temp + [nodes[0].xy()]
+        temp = [*temp, nodes[0].xy()]
     return solid, temp
 
 

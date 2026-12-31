@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# Broad exception handlers are intentional: QGIS/SIP raises RuntimeError after C++ objects die
+# and every feature operation must keep the map tool alive.
+ignore = ["BLE001"]
+
+[tool.ruff.lint.per-file-ignores]
+"curveselector/help/source/*/conf.py" = ["ALL"]
+"tests/*.py" = ["RUF012"]
+# The bilingual UI text intentionally uses en dashes and the Greek alpha symbol.
+"curveselector/curveselector_help_dialog.py" = ["RUF001"]
+"curveselector/curveselector_settings_dialog.py" = ["RUF001"]

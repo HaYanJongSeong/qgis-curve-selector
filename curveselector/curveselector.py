@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Plugin class and map tool (curves mixing smooth and cusp nodes).
@@ -13,23 +12,37 @@
 # ---------------------------------------------------------------------------
 import os.path
 
+from qgis.core import (
+    Qgis,
+    QgsApplication,
+    QgsCoordinateTransform,
+    QgsCsException,
+    QgsFeature,
+    QgsFeatureRequest,
+    QgsGeometry,
+    QgsMessageLog,
+    QgsPointLocator,
+    QgsPointXY,
+    QgsProject,
+    QgsSettings,
+    QgsTracer,
+    QgsVectorLayer,
+    QgsVectorLayerUtils,
+    QgsWkbTypes,
+)
+from qgis.gui import QgsGui, QgsMapCanvasTracer, QgsMapToolCapture, QgsRubberBand, QgsSnapIndicator, QgsVertexMarker
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import Qt, QCoreApplication, QTranslator
-from qgis.PyQt.QtGui import QIcon, QDesktopServices, QCursor, QColor
+from qgis.PyQt.QtCore import QCoreApplication, Qt, QTranslator
+from qgis.PyQt.QtGui import QColor, QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QActionGroup, QComboBox, QLabel, QMenu, QToolButton, QWidgetAction
-from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsFeature, QgsVectorLayerUtils,
-                       QgsFeatureRequest, QgsGeometry, QgsMessageLog, QgsPointLocator, QgsPointXY,
-                       QgsProject, QgsSettings, QgsTracer, QgsVectorLayer, QgsWkbTypes)
-from qgis.gui import (QgsGui, QgsMapCanvasTracer, QgsMapToolCapture, QgsRubberBand,
-                      QgsSnapIndicator, QgsVertexMarker)
 
-from .curveselector_settings_dialog import CurveSelectorSettingsDialog
-from .curveselector_help_dialog import CurveAlgorithmHelpDialog
 from . import shortcut_utils as sc
-from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
+from .curveselector_help_dialog import CurveAlgorithmHelpDialog
+from .curveselector_settings_dialog import CurveSelectorSettingsDialog
 from .doc import doc_url, qgis_language
-from .spline import Node, segments, join, sample_along, preview_parts
 from .operations import PLUGIN_NAME, OperationsMixin, logError, tr
+from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
+from .spline import Node, join, preview_parts, sample_along, segments
 
 # Set to True to get debug messages in the "CurveSelector" tab of the log panel
 DEBUG = False
@@ -100,9 +113,7 @@ def method_allowed(method, layer, has_geometries):
         return False
     if method in POLYGON_ONLY_METHODS and geometry_type != Qgis.GeometryType.Polygon:
         return False
-    if method in EXISTING_GEOMETRY_METHODS and not has_geometries:
-        return False
-    return True
+    return method not in EXISTING_GEOMETRY_METHODS or has_geometries
 
 
 def has_geometries(layer):
@@ -159,7 +170,7 @@ class CurveSelector:
         self.plugin_dir = os.path.dirname(__file__)
         self.translator = None
         locale = qgis_language() or "en"
-        locale_path = os.path.join(self.plugin_dir, 'i18n', 'CurveSelector_{}.qm'.format(locale))
+        locale_path = os.path.join(self.plugin_dir, 'i18n', f'CurveSelector_{locale}.qm')
         if os.path.exists(locale_path):
             self.translator = QTranslator()
             if self.translator.load(locale_path):
@@ -187,8 +198,8 @@ class CurveSelector:
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
         main_window = self.iface.mainWindow()
         for attr, object_name, name, icon, shortcut in self.ACTIONS:
-            action = QAction(QIcon(ICONS + icon), "CurveSelector - {}".format(
-                self.tr(ACTION_LABELS.get(name, name))), main_window)
+            action = QAction(QIcon(ICONS + icon),
+                             f"CurveSelector - {self.tr(ACTION_LABELS.get(name, name))}", main_window)
             action.setObjectName(object_name)
             self.iface.registerMainWindowAction(action, shortcut)
             setattr(self, attr, action)
@@ -204,7 +215,7 @@ class CurveSelector:
             action.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
             main_window.addAction(action)
 
-        self.helpAction = QAction(QIcon(ICONS + "plugin_icon.svg"), self.tr(u"CurveSelector"), main_window)
+        self.helpAction = QAction(QIcon(ICONS + "plugin_icon.svg"), self.tr("CurveSelector"), main_window)
         self.helpAction.setObjectName("curveSelectorHelp")
         self.helpAction.setWhatsThis(self.tr("도움말 (Help)"))
         self.helpAction.setStatusTip(self.tr("도움말 (Help)"))
@@ -711,7 +722,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             try:
                 self.snapper.removeExtraSnapLayer(self.extraSnapLayer)
             except RuntimeError as exc:
-                logError("deactivate: removeExtraSnapLayer failed: {}".format(exc))
+                logError(f"deactivate: removeExtraSnapLayer failed: {exc}")
         QgsMapToolCapture.deactivate(self)
 
     def currentLayerChanged(self, layer):
@@ -869,14 +880,16 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
         if closing_node_added:
             self.nodes.pop()
         if len(self.nodes) < 3:
-            self._warn(tr("형상을 닫으려면 노드가 최소 3개 필요합니다 (At least 3 nodes are needed to close the shape)"))
+            self._warn(tr("형상을 닫으려면 노드가 최소 3개 필요합니다 "
+                          "(At least 3 nodes are needed to close the shape)"))
             return True
         self.closing = True
         self.closingOrigin = (self.nodes[0].x, self.nodes[0].y)
         self.cursorPoint = None
         self.cursorTrace = None
         self.refreshPreview()
-        self._info(tr("마우스를 움직여 닫힘을 조정하고 오른쪽 클릭으로 확정하세요 (Move the mouse to adjust the closing, right click to validate)."))
+        self._info(tr("마우스를 움직여 닫힘을 조정하고 오른쪽 클릭으로 확정하세요 "
+                      "(Move the mouse to adjust the closing, right click to validate)."))
         return True
 
     # ------------------------------------------------------------ keyboard
@@ -1184,7 +1197,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
                 merged = part if merged is None else merged.combine(part)
             return merged
         except Exception as exc:
-            logError("_polygonal failed: {}".format(exc))
+            logError(f"_polygonal failed: {exc}")
             return geometry
 
     def _coerce(self, geometry, layer):
@@ -1298,7 +1311,8 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             try:
                 geometry.transform(transform)
             except QgsCsException:
-                self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 (Cannot transform the point to the layers coordinate system)"))
+                self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 "
+                              "(Cannot transform the point to the layers coordinate system)"))
                 return False
         geometry.removeDuplicateNodes()
         if geometry.isNull() or geometry.isEmpty():
@@ -1332,7 +1346,8 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
                 try:
                     geometry.transform(transform)
                 except QgsCsException:
-                    self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 (Cannot transform the point to the layers coordinate system)"))
+                    self._warn(tr("점을 레이어 좌표계로 변환할 수 없습니다 "
+                                  "(Cannot transform the point to the layers coordinate system)"))
                     return False
             geometry = self._coerce(geometry, layer)
             if geometry is not None:
@@ -1358,7 +1373,8 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
     def _digitize(self, layer, geometry):
         geometry = self._avoidIntersections(geometry, layer, None, self._avoidBlockers(layer, geometry.boundingBox()))
         if geometry.isEmpty():
-            self._warn(tr("교차 회피 옵션으로 피처가 완전히 제거되었습니다 (The feature has been completely removed by the avoid intersections option)."))
+            self._warn(tr("교차 회피 옵션으로 피처가 완전히 제거되었습니다 "
+                          "(The feature has been completely removed by the avoid intersections option)."))
             return False
         ok, _ = self._addFeature(layer, geometry)
         if ok:

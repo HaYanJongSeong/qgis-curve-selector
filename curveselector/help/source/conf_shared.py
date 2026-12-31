@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sphinx configuration shared by the French (fr/) and English (en/) documentation."""
 import configparser
 import os

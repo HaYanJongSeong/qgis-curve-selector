@@ -5,6 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+
 def main():
     version = sys.argv[1] if len(sys.argv) > 1 else "1.0.0"
     root = Path(__file__).resolve().parent.parent
@@ -13,16 +14,20 @@ def main():
     raw = archive.read_bytes()
     ok = True
     if len(raw) != rec["asset"]["bytes"] or hashlib.sha256(raw).hexdigest() != rec["asset"]["sha256"]:
-        print("ASSET MISMATCH", archive); ok = False
+        print("ASSET MISMATCH", archive)
+        ok = False
     z = zipfile.ZipFile(archive)
     if sorted(z.namelist()) != sorted(e["path"] for e in rec["entries"]):
-        print("ENTRY LIST MISMATCH"); ok = False
+        print("ENTRY LIST MISMATCH")
+        ok = False
     for e in rec["entries"]:
         b = z.read(e["path"])
         if len(b) != e["bytes"] or hashlib.sha256(b).hexdigest() != e["sha256"]:
-            print("ENTRY MISMATCH", e["path"]); ok = False
+            print("ENTRY MISMATCH", e["path"])
+            ok = False
     if z.testzip() is not None:
-        print("CRC ERROR"); ok = False
+        print("CRC ERROR")
+        ok = False
     print("RESULT", "OK" if ok else "FAILED", archive)
     return 0 if ok else 1
 

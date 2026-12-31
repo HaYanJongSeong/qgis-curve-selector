@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Location of the local user documentation.
@@ -14,8 +13,8 @@
 """Where to find the user documentation (built with Sphinx in help/)."""
 import os
 
-from qgis.PyQt.QtCore import QUrl, QLocale
 from qgis.core import QgsApplication, QgsSettings
+from qgis.PyQt.QtCore import QLocale, QUrl
 
 _HELP_DIR = os.path.join(os.path.dirname(__file__), "help", "build", "html")
 

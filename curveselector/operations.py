@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Feature operations of the map tool (ring, fill ring, reshape, split).
@@ -11,9 +10,18 @@
 # the Free Software Foundation; either version 2 of the License, or
 # (at your option) any later version.
 # ---------------------------------------------------------------------------
+from qgis.core import (
+    Qgis,
+    QgsFeatureRequest,
+    QgsGeometry,
+    QgsLineString,
+    QgsMessageLog,
+    QgsPoint,
+    QgsPointXY,
+    QgsProject,
+    QgsVectorLayer,
+)
 from qgis.PyQt.QtCore import QCoreApplication
-from qgis.core import (Qgis, QgsFeatureRequest, QgsGeometry, QgsLineString, QgsMessageLog, QgsPoint,
-                       QgsPointXY, QgsProject, QgsVectorLayer)
 
 PLUGIN_NAME = "CurveSelector"
 
@@ -24,7 +32,7 @@ def tr(message):
 
 def logError(message, level=Qgis.MessageLevel.Warning):
     """Record an unexpected failure in the QGIS log panel even outside debug mode."""
-    QgsMessageLog.logMessage("CurveSelector: {}".format(message), PLUGIN_NAME, level)
+    QgsMessageLog.logMessage(f"CurveSelector: {message}", PLUGIN_NAME, level)
 
 
 def reshape_area_changed(old_area, new_area):
@@ -63,7 +71,7 @@ class OperationsMixin:
                 raw = [xform.transform(point) for point in raw]
             self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
         except Exception as exc:
-            logError("_nodeTopologicalPoints failed: {}".format(exc))
+            logError(f"_nodeTopologicalPoints failed: {exc}")
             return
 
     def _topologicalPoints(self, geometry):
@@ -80,9 +88,9 @@ class OperationsMixin:
                 try:
                     other.addTopologicalPoints(geometry)
                 except Exception as exc:
-                    logError("_topologicalPoints: addTopologicalPoints failed on {}: {}".format(other.id(), exc))
+                    logError(f"_topologicalPoints: addTopologicalPoints failed on {other.id()}: {exc}")
         except Exception as exc:
-            logError("_topologicalPoints failed: {}".format(exc))
+            logError(f"_topologicalPoints failed: {exc}")
 
     def _addRing(self, layer, ring):
         features = self._candidates(layer, ring)
@@ -103,7 +111,8 @@ class OperationsMixin:
         layer.endEditCommand()
         self._nodeTopologicalPoints(layer)
         if deleted:
-            self._info(tr("{0}개 피처가 링에 완전히 덮여 삭제되었습니다 ({0} feature(s) entirely covered by the ring have been deleted).").format(deleted), 5)
+            self._info(tr("{0}개 피처가 링에 완전히 덮여 삭제되었습니다 "
+                          "({0} feature(s) entirely covered by the ring have been deleted).").format(deleted), 5)
         return True
 
     def _fillRing(self, layer, geometry):
@@ -139,7 +148,8 @@ class OperationsMixin:
     def _noFeatureMessage(self, title, layer):
         if layer.selectedFeatureCount():
             text = tr("피처가 선택되어 있어 선택된 피처에만 적용합니다. 모든 피처에 적용하려면 선택을 해제하세요 "
-                      "(Features are selected: the operation only applies to them. Unselect the features to apply it to all of them).")
+                      "(Features are selected: the operation only applies to them. "
+                      "Unselect the features to apply it to all of them).")
         else:
             text = tr("선이 어떤 피처와도 교차하지 않습니다 (The line does not intersect any feature).")
         self._bar().pushMessage(title, text, level=Qgis.MessageLevel.Warning, duration=5)
@@ -185,7 +195,7 @@ class OperationsMixin:
                 endpoint_sets.append(ids)
             anchor_ids = endpoint_sets[0] & endpoint_sets[1]
         except Exception as exc:
-            logError("_transferReshapedArea: anchor lookup failed: {}".format(exc))
+            logError(f"_transferReshapedArea: anchor lookup failed: {exc}")
             anchor_ids = set()
         return anchor_ids
 
@@ -241,7 +251,7 @@ class OperationsMixin:
             b = QgsGeometry.fromPointXY(QgsPointXY(points[-1]))
             return polygon.contains(a) and polygon.contains(b)
         except Exception as exc:
-            logError("_lineEndsInside failed: {}".format(exc))
+            logError(f"_lineEndsInside failed: {exc}")
             return False
 
     def _loopUnion(self, polygon, points):
@@ -261,7 +271,7 @@ class OperationsMixin:
                 return None
             return merged
         except Exception as exc:
-            logError("_loopUnion failed: {}".format(exc))
+            logError(f"_loopUnion failed: {exc}")
             return None
 
     def _reshape(self, layer, line):
@@ -317,8 +327,9 @@ class OperationsMixin:
                 try:
                     self._transferReshapedArea(layer, before, after, points)
                 except Exception as exc:
-                    logError("_transferReshapedArea failed: {}".format(exc))
-                    self._warn(tr("위상 리셰이프 면적 이관에 실패했습니다: {0} (Topological reshape transfer failed: {0})").format(exc))
+                    logError(f"_transferReshapedArea failed: {exc}")
+                    self._warn(tr("위상 리셰이프 면적 이관에 실패했습니다: {0} "
+                                  "(Topological reshape transfer failed: {0})").format(exc))
                 self._nodeTopologicalPoints(layer)
             return True
         layer.destroyEditCommand()
@@ -366,7 +377,7 @@ class OperationsMixin:
                     try:
                         other.addTopologicalPoints(point)
                     except Exception as exc:
-                        logError("_split: addTopologicalPoints failed on {}: {}".format(other.id(), exc))
+                        logError(f"_split: addTopologicalPoints failed on {other.id()}: {exc}")
         if result == Qgis.GeometryOperationResult.Success:
             layer.endEditCommand()
             return True
@@ -375,7 +386,8 @@ class OperationsMixin:
             Qgis.GeometryOperationResult.NothingHappened:
                 tr("선이 피처를 완전히 가로질러야 합니다 (The line must cross the features completely)."),
             Qgis.GeometryOperationResult.InvalidBaseGeometry:
-                tr("형상이 잘못되었습니다. 분할하기 전에 고쳐 주세요 (A geometry is invalid. Please fix it before trying to split it)."),
+                tr("형상이 잘못되었습니다. 분할하기 전에 고쳐 주세요 "
+                   "(A geometry is invalid. Please fix it before trying to split it)."),
             Qgis.GeometryOperationResult.GeometryEngineError:
                 tr("지오메트리 엔진 오류 (Geometry engine error)."),
         }

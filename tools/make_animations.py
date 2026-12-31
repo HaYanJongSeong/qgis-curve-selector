@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Generate the per-algorithm animated previews (GIF) shown by the help dialog.
@@ -135,7 +134,7 @@ def draw_curve(draw, curve, fraction):
     if len(part) < 2:
         return
     scaled = [(x * SUPERSAMPLE, y * SUPERSAMPLE) for x, y in part]
-    draw.line(scaled, fill=CURVE_COLOR, width=int(round(3.2 * SUPERSAMPLE)), joint="curve")
+    draw.line(scaled, fill=CURVE_COLOR, width=round(3.2 * SUPERSAMPLE), joint="curve")
     hx, hy = scaled[-1]
     r = 3.4 * SUPERSAMPLE
     draw.ellipse((hx - r, hy - r, hx + r, hy + r), fill=CURVE_HEAD)
@@ -168,7 +167,7 @@ def draw_dashed_polyline(draw, points, color, width, dash_length, gap_length):
 def draw_overlay(draw, curve):
     scaled = [(x * SUPERSAMPLE, y * SUPERSAMPLE) for x, y in curve]
     draw_dashed_polyline(draw, scaled, COMPARE_COLOR,
-                         int(round(1 * SUPERSAMPLE)),
+                         round(1 * SUPERSAMPLE),
                          DASH_LENGTH * SUPERSAMPLE,
                          DASH_GAP * SUPERSAMPLE)
 
@@ -221,16 +220,16 @@ def main():
         xs = [p[0] for p in curve]
         ys = [p[1] for p in curve]
         if min(xs) < 4 or max(xs) > WIDTH - 4 or min(ys) < 4 or max(ys) > HEIGHT - 4:
-            print("WARNING: %s curve leaves the frame: x %.1f..%.1f, y %.1f..%.1f"
-                  % (key, min(xs), max(xs), min(ys), max(ys)))
+            print(f"WARNING: {key} curve leaves the frame: x {min(xs):.1f}..{max(xs):.1f}, "
+                  f"y {min(ys):.1f}..{max(ys):.1f}")
         overlay = trace_curve("catmull-rom", points) if key == "akima" else None
         frames = render_frames(points, curve, overlay=overlay)
         path = os.path.join(OUTPUT_DIR, key + ".gif")
         save_gif(frames, path)
         size_kb = os.path.getsize(path) / 1024.0
-        print("%-12s %3d frames  %3d points  %6.1f KB  x %.1f..%.1f y %.1f..%.1f"
-              % (key, len(frames), len(points), size_kb,
-                 min(xs), max(xs), min(ys), max(ys)))
+        print(f"{key:<12} {len(frames):3d} frames  {len(points):3d} points  "
+              f"{size_kb:6.1f} KB  x {min(xs):.1f}..{max(xs):.1f} "
+              f"y {min(ys):.1f}..{max(ys):.1f}")
     return 0
 
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Help dialog: animated preview, bilingual description and source of every
@@ -12,10 +11,19 @@
 # ---------------------------------------------------------------------------
 import os
 
-from qgis.PyQt.QtCore import Qt, QCoreApplication
+from qgis.PyQt.QtCore import QCoreApplication, Qt
 from qgis.PyQt.QtGui import QMovie
-from qgis.PyQt.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
-                                 QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+from qgis.PyQt.QtWidgets import (
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 ANIMATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "animations")
 PREVIEW_WIDTH = 300
@@ -117,7 +125,7 @@ class CurveAlgorithmHelpDialog(QDialog):
     """Scrollable help: one block per curve algorithm (GIF preview + text + source)."""
 
     def __init__(self, parent=None):
-        super(CurveAlgorithmHelpDialog, self).__init__(parent)
+        super().__init__(parent)
         self.setObjectName("CurveSelectorAlgorithmHelpDialog")
         self.setWindowTitle(self.tr("곡선 알고리즘 안내 (Curve algorithms)"))
         self.setModal(False)
@@ -170,7 +178,7 @@ class CurveAlgorithmHelpDialog(QDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
-        heading = QLabel("<b>{0}</b>".format(title), block)
+        heading = QLabel(f"<b>{title}</b>", block)
         heading.setObjectName("CurveAlgorithmTitle_" + key)
         font = heading.font()
         font.setPointSizeF(font.pointSizeF() * 1.15)
@@ -211,15 +219,15 @@ class CurveAlgorithmHelpDialog(QDialog):
         for movie in self.movies:
             if movie.state() == QMovie.MovieState.Paused:
                 movie.setPaused(False)
-        super(CurveAlgorithmHelpDialog, self).showEvent(event)
+        super().showEvent(event)
 
     def hideEvent(self, event):
         for movie in self.movies:
             if movie.state() == QMovie.MovieState.Running:
                 movie.setPaused(True)
-        super(CurveAlgorithmHelpDialog, self).hideEvent(event)
+        super().hideEvent(event)
 
     def closeEvent(self, event):
         for movie in self.movies:
             movie.stop()
-        super(CurveAlgorithmHelpDialog, self).closeEvent(event)
+        super().closeEvent(event)

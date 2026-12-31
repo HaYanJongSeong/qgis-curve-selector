@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Persistent settings of the plugin.
@@ -12,9 +11,9 @@
 # the Free Software Foundation; either version 2 of the License, or
 # (at your option) any later version.
 # ---------------------------------------------------------------------------
-from qgis.PyQt.QtGui import QColor
 from qgis.core import QgsSettings
 from qgis.gui import QgsColorButton
+from qgis.PyQt.QtGui import QColor
 
 DEFAULT_ALGORITHM = "catmull-rom"
 

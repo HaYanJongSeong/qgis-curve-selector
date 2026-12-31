@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
 # Settings dialog (parameters, shortcuts, about).
@@ -15,21 +14,42 @@ import configparser
 import logging
 import os
 
-from qgis.PyQt import uic, sip
-from qgis.PyQt import QtWidgets
-from qgis.PyQt.QtWidgets import (QDialogButtonBox, QAction, QLineEdit, QMessageBox, QKeySequenceEdit,
-                                 QToolTip, QLabel, QHBoxLayout, QVBoxLayout, QGroupBox, QWidget,
-                                 QSizePolicy, QLayout, QComboBox, QToolButton)
-from qgis.PyQt.QtCore import pyqtSignal, Qt, QCoreApplication, QEvent, QSignalBlocker, QSize
-from qgis.PyQt.QtGui import QKeySequence, QIcon, QPixmap, QColor, QFontMetrics, QImage, QPainter
-from qgis.PyQt.QtSvg import QSvgRenderer
 from qgis.core import Qgis, QgsUnitTypes
-from qgis.gui import QgsGui, QgsColorDialog, QgsCollapsibleGroupBox, QgsDoubleSpinBox
+from qgis.gui import QgsCollapsibleGroupBox, QgsColorDialog, QgsDoubleSpinBox, QgsGui
+from qgis.PyQt import QtWidgets, sip, uic
+from qgis.PyQt.QtCore import QCoreApplication, QEvent, QSignalBlocker, QSize, Qt, pyqtSignal
+from qgis.PyQt.QtGui import QColor, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPixmap
+from qgis.PyQt.QtSvg import QSvgRenderer
+from qgis.PyQt.QtWidgets import (
+    QAction,
+    QComboBox,
+    QDialogButtonBox,
+    QGroupBox,
+    QHBoxLayout,
+    QKeySequenceEdit,
+    QLabel,
+    QLayout,
+    QLineEdit,
+    QMessageBox,
+    QSizePolicy,
+    QToolButton,
+    QToolTip,
+    QVBoxLayout,
+    QWidget,
+)
 
-from .settings import (ALGORITHMS, SETTINGS, loadAlgorithm, loadValues, saveAlgorithm,
-                       saveSettings, widgetValue, setWidgetValue)
 from . import shortcut_utils as sc
 from .doc import doc_url
+from .settings import (
+    ALGORITHMS,
+    SETTINGS,
+    loadAlgorithm,
+    loadValues,
+    saveAlgorithm,
+    saveSettings,
+    setWidgetValue,
+    widgetValue,
+)
 
 # This loads your .ui file so that PyQt can populate your plugin with the elements from Qt Designer
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
@@ -61,7 +81,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
 
         :param actions: dict {accessible name of the QKeySequenceEdit: QAction}
         """
-        super(CurveSelectorSettingsDialog, self).__init__(parent)
+        super().__init__(parent)
         from qgis.utils import iface
         self.iface = iface
         self.actions = dict(actions or {})
@@ -249,22 +269,29 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         meta = self.pluginMetadata()
         email = meta.get("email", "sebastien.poudroux@kheper3d.com")
 
-        title = QLabel("<b>CurveSelector</b>&nbsp;&nbsp;" + self.tr("버전 {0} (version {0})").format(meta.get("version", "")), box)
-        font = title.font(); font.setPointSizeF(font.pointSizeF() * 1.25); title.setFont(font)
+        version = self.tr("버전 {0} (version {0})").format(meta.get("version", ""))
+        title = QLabel("<b>CurveSelector</b>&nbsp;&nbsp;" + version, box)
+        font = title.font()
+        font.setPointSizeF(font.pointSizeF() * 1.25)
+        title.setFont(font)
         description = QLabel(self.tr("Catmull-Rom, Bézier, NURBS 곡선으로 곡선과 직선 형상을 그립니다 "
-                                     "(Draw curved and straight shapes with Catmull-Rom, Bézier or NURBS curves)."), box)
+                                     "(Draw curved and straight shapes with Catmull-Rom, Bézier or NURBS "
+                                     "curves)."), box)
         description.setWordWrap(True)
         author = QLabel("<b>Sébastien Poudroux</b><br>Kheper 3D<br>" +
-                        self.tr("원본 Catmull-Digitize, CurveSelector용 수정 (Original Catmull-Digitize; modified for CurveSelector)"), box)
+                        self.tr("원본 Catmull-Digitize, CurveSelector용 수정 "
+                                "(Original Catmull-Digitize; modified for CurveSelector)"), box)
         self.WebsiteLink.setParent(box)
         self.WebsiteLink.setText('<a href="https://kheper3d.com">kheper3d.com</a>')
         self.WebsiteLink.setOpenExternalLinks(True)
-        mail = QLabel('<a href="mailto:{0}">{0}</a>'.format(email), box)
+        mail = QLabel(f'<a href="mailto:{email}">{email}</a>', box)
         mail.setOpenExternalLinks(True)
         copyright_label = QLabel("© 2026 Sébastien Poudroux / Kheper 3D<br>" +
                                  self.tr("CurveSelector 수정 부분; 라이선스: GNU GPL v2 이상 "
                                          "(CurveSelector modifications; licence: GNU GPL v2 or later)"), box)
-        small = copyright_label.font(); small.setPointSizeF(small.pointSizeF() * 0.9); copyright_label.setFont(small)
+        small = copyright_label.font()
+        small.setPointSizeF(small.pointSizeF() * 0.9)
+        copyright_label.setFont(small)
         copyright_label.setStyleSheet("color: #6b6b6b;")
         self.AuthorLabel.hide()
         self.copyrightLabel = copyright_label
@@ -304,7 +331,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         if url is None:
             self.HelpWebLink.setText(self.tr("문서를 사용할 수 없음 (Documentation not available)"))
             return
-        self.HelpWebLink.setText('<a href="{0}">{1}</a>'.format(url.toString(), self.tr("문서 열기 (Open the documentation)")))
+        link = f'<a href="{url.toString()}">{self.tr("문서 열기 (Open the documentation)")}</a>'
+        self.HelpWebLink.setText(link)
         self.HelpWebLink.setToolTip(url.toString())
         self.HelpWebLink.setTextFormat(Qt.TextFormat.RichText)
         self.HelpWebLink.setOpenExternalLinks(True)
@@ -366,7 +394,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         icon.setFixedSize(self.NodeLabel_Icon.minimumSize())
         icon.setScaledContents(self.NodeLabel_Icon.hasScaledContents())
         icon.setPixmap(QPixmap(ICONS + "nodes_icon.svg"))
-        label = QLabel(self.tr("꼭짓점 최대 간격 · 규칙 밀도 (Maximum distance between vertices, regular density)"), self.InterpolationGroupBox)
+        label = QLabel(self.tr("꼭짓점 최대 간격 · 규칙 밀도 "
+                               "(Maximum distance between vertices, regular density)"),
+                       self.InterpolationGroupBox)
         label.setObjectName("VertexSpacingLabel")
         label.setFont(self.NodeLabel.font())
         self.VertexSpacingSpinBox = QgsDoubleSpinBox(self.InterpolationGroupBox)
@@ -566,7 +596,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
             self.CurveAlgorithmCombo.setCurrentIndex(index)
             del blocker
         self.snapshot()
-        super(CurveSelectorSettingsDialog, self).showEvent(event)
+        super().showEvent(event)
 
     def snapshot(self):
         """Remember the current values so that Cancel can restore them."""
@@ -762,11 +792,14 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         return msgBox.exec() == QMessageBox.StandardButton.Yes
 
     def updateShortcutSequence(self, obj, sequence, previousSequence=""):
-        text = sequence.toString(QKeySequence.SequenceFormat.NativeText) if isinstance(sequence, QKeySequence) else str(sequence)
+        text = (sequence.toString(QKeySequence.SequenceFormat.NativeText)
+                if isinstance(sequence, QKeySequence) else str(sequence))
         if text in sc.GENERIC_SHORTCUTS:
             self.iface.messageBar().pushMessage(self.tr("정보 (Info)"),
-                                                self.tr("죄송합니다. 이 단축키 {0}은(는) 플러그인에서 허용하지 않습니다 "
-                                                        "(Sorry, this shortcut: {0} is not allowed by the plugin)").format(text),
+                                                self.tr("죄송합니다. 이 단축키 {0}은(는) 플러그인에서 "
+                                                        "허용하지 않습니다 "
+                                                        "(Sorry, this shortcut: {0} is not allowed "
+                                                        "by the plugin)").format(text),
                                                 level=Qgis.MessageLevel.Info, duration=3)
             self.setEditText(obj, previousSequence)
             return
@@ -848,7 +881,8 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
             tip = self._spacingToolTip()
         else:
             tip = self.tr("활성 레이어가 포인트 레이어일 때만 사용할 수 있습니다 (\"곡선 위 점 배치\" 방법) "
-                          "(Only available when the active layer is a point layer (\"Points along the curve\" method).)")
+                          "(Only available when the active layer is a point layer (\"Points along the curve\" "
+                          "method).)")
         self.SpacingSpinBox.setToolTip(tip)
         self.SpacingLabel.setToolTip(tip)
 
