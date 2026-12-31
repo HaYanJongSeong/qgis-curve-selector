@@ -61,14 +61,11 @@ def modifier_text(modifier):
     return QKeySequence(enum_value(modifier)).toString(QKeySequence.SequenceFormat.NativeText)
 
 
-MODIFIER_TEXTS = {}
-
-
-def _modifier_texts():
-    if not MODIFIER_TEXTS:
-        for mod in (Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.AltModifier):
-            MODIFIER_TEXTS[modifier_text(mod)] = mod
-    return MODIFIER_TEXTS
+MODIFIER_TEXTS = {
+    modifier_text(mod): mod
+    for mod in (Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.ShiftModifier,
+                Qt.KeyboardModifier.AltModifier)
+}
 
 
 def is_modifier_only(text):
@@ -92,7 +89,7 @@ def is_modifier_only(text):
 
 def modifier_of(text):
     """Qt.KeyboardModifier of a lone-modifier shortcut text, or None."""
-    return _modifier_texts().get(text)
+    return MODIFIER_TEXTS.get(text)
 
 
 def translate_modifiers(state, text):

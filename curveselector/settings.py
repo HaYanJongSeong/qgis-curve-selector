@@ -13,7 +13,6 @@
 # (at your option) any later version.
 # ---------------------------------------------------------------------------
 from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtWidgets import QComboBox
 from qgis.core import QgsSettings
 from qgis.gui import QgsColorButton
 
@@ -57,25 +56,16 @@ SETTINGS = [
 
 
 def widgetValue(widget):
-    """Current value of a settings widget (colour button, combo box or spin box)."""
+    """Current value of a settings widget (colour button or spin box)."""
     if isinstance(widget, QgsColorButton):
         return widget.color()
-    if isinstance(widget, QComboBox):
-        data = widget.currentData()
-        return data if data is not None else widget.currentText()
     return widget.value()
 
 
 def setWidgetValue(widget, value):
-    """Set the value of a settings widget (colour button, combo box or spin box)."""
+    """Set the value of a settings widget (colour button or spin box)."""
     if isinstance(widget, QgsColorButton):
         widget.setColor(value)
-    elif isinstance(widget, QComboBox):
-        index = widget.findData(value)
-        if index < 0:
-            index = widget.findText(str(value))
-        if index >= 0:
-            widget.setCurrentIndex(index)
     else:
         widget.setValue(value)
 

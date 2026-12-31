@@ -300,13 +300,8 @@ def _sample_with_max_spacing(sample_function, samples, max_spacing):
 def _cached_segment(key):
     P0, P1, P2, P3 = (np.array(key[i:i + 2]) for i in (0, 2, 4, 6))
     tension, samples, max_spacing = key[8], key[9], key[10]
-    if max_spacing <= 0:
-        return catmullRomSpline(P0, P1, P2, P3, tension, samples)
-    coarse = catmullRomSpline(P0, P1, P2, P3, tension, 64)
-    length = float(np.sum(np.hypot(*(coarse[1:] - coarse[:-1]).T)))
-    count = min(MAX_VERTICES_PER_SEGMENT, max(2, int(np.ceil(length / max_spacing)) + 1))
-    dense = catmullRomSpline(P0, P1, P2, P3, tension, min(20000, max(64, 4 * count)))
-    return _resample(dense, count)
+    return _sample_with_max_spacing(
+        lambda count: catmullRomSpline(P0, P1, P2, P3, tension, count), samples, max_spacing)
 
 
 def _bezier_segment(P0, P1, P2, P3, tension, samples, max_spacing):
@@ -320,13 +315,8 @@ def _bezier_segment(P0, P1, P2, P3, tension, samples, max_spacing):
 def _cached_bezier_segment(key):
     P0, P1, P2, P3 = (np.array(key[i:i + 2]) for i in (0, 2, 4, 6))
     tension, samples, max_spacing = key[8], key[9], key[10]
-    if max_spacing <= 0:
-        return bezierSegment(P0, P1, P2, P3, tension, samples)
-    coarse = bezierSegment(P0, P1, P2, P3, tension, 64)
-    length = float(np.sum(np.hypot(*(coarse[1:] - coarse[:-1]).T)))
-    count = min(MAX_VERTICES_PER_SEGMENT, max(2, int(np.ceil(length / max_spacing)) + 1))
-    dense = bezierSegment(P0, P1, P2, P3, tension, min(20000, max(64, 4 * count)))
-    return _resample(dense, count)
+    return _sample_with_max_spacing(
+        lambda count: bezierSegment(P0, P1, P2, P3, tension, count), samples, max_spacing)
 
 
 def _sample_span(eval_points, start_point, end_point, samples, max_spacing):
@@ -367,12 +357,6 @@ def _hermite_points(P0, P1, D0, D1, count):
     pts[0] = P0
     pts[-1] = P1
     return pts
-
-
-def _sample_pair(eval_points, P0, P1, samples, max_spacing):
-    """Sample one node-pair evaluator, forcing the exact node end points."""
-    return _sample_span(eval_points, np.asarray(P0, dtype=float),
-                        np.asarray(P1, dtype=float), samples, max_spacing)
 
 
 def _dist(a, b):
@@ -451,7 +435,7 @@ def _akima_run(P, samples, max_spacing, closed=False):
                 return _linear(A, B, count)
             return _hermite_points(A, B, D0, D1, count)
 
-        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
     return segs
 
 
@@ -492,7 +476,7 @@ def _tcb_run(P, tension, samples, max_spacing, closed=False):
         j = (i + 1) % n
         A, B = P[i], P[j]
         D0, D1 = tangents[i], tangents[j]
-        segs.append(_sample_pair(lambda count, A=A, B=B, D0=D0, D1=D1:
+        segs.append(_sample_span(lambda count, A=A, B=B, D0=D0, D1=D1:
                                  _hermite_points(A, B, D0, D1, count),
                                  A, B, samples, max_spacing))
     return segs
@@ -597,7 +581,7 @@ def _pchip_run(P, samples, max_spacing, closed=False):
                 return _linear(A, B, count)
             return _hermite_points(A, B, D0, D1, count)
 
-        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
     return segs
 
 
@@ -654,7 +638,7 @@ def _natural_run(P, samples, max_spacing, closed=False):
             pts[-1] = B
             return pts
 
-        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
     return segs
 
 
@@ -730,7 +714,7 @@ def _chaikin_run(P, samples, max_spacing, closed=False):
                 count = max(2, int(count))
                 return eval_t(np.linspace(t0, t1, count))
 
-            segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+            segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
         segs[-1][-1] = segs[0][0]
         return segs
 
@@ -748,7 +732,7 @@ def _chaikin_run(P, samples, max_spacing, closed=False):
             count = max(2, int(count))
             return eval_t(np.linspace(t0, t1, count))
 
-        segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+        segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
     segs[0][0] = P[0]
     segs[-1][-1] = P[-1]
     return segs
@@ -791,7 +775,7 @@ def _bspline_run(P, samples, max_spacing, closed=False):
                 count = max(2, int(count))
                 return eval_us(np.linspace(u0, u1, count))
 
-            segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+            segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
         segs[-1][-1] = segs[0][0]
         return segs
 
@@ -819,7 +803,7 @@ def _bspline_run(P, samples, max_spacing, closed=False):
             count = max(2, int(count))
             return eval_us(np.linspace(u0, u1, count))
 
-        segs.append(_sample_pair(evaluate, s0, s1, samples, max_spacing))
+        segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
     segs[0][0] = P[0]
     segs[-1][-1] = P[-1]
     return segs
@@ -830,7 +814,7 @@ def _bspline_run(P, samples, max_spacing, closed=False):
 def _linear_samples(P0, P1, samples, max_spacing):
     P0 = np.asarray(P0, dtype=float)
     P1 = np.asarray(P1, dtype=float)
-    return _sample_pair(lambda count: _linear(P0, P1, count), P0, P1,
+    return _sample_span(lambda count: _linear(P0, P1, count), P0, P1,
                         samples, max_spacing)
 
 
@@ -849,9 +833,6 @@ def _arc3_two_segments(A, B, C, samples, max_spacing):
                 _linear_samples(B, C, samples, max_spacing))
 
     d = 2.0 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]))
-    if abs(d) <= 1e-12:
-        return (_linear_samples(A, B, samples, max_spacing),
-                _linear_samples(B, C, samples, max_spacing))
     a2 = A[0] * A[0] + A[1] * A[1]
     b2 = B[0] * B[0] + B[1] * B[1]
     c2 = C[0] * C[0] + C[1] * C[1]
@@ -887,8 +868,8 @@ def _arc3_two_segments(A, B, C, samples, max_spacing):
     def eval_bc(count):
         return half_eval(tb, sweep_bc, count)
 
-    seg_ab = _sample_pair(eval_ab, A, B, samples, max_spacing)
-    seg_bc = _sample_pair(eval_bc, B, C, samples, max_spacing)
+    seg_ab = _sample_span(eval_ab, A, B, samples, max_spacing)
+    seg_bc = _sample_span(eval_bc, B, C, samples, max_spacing)
     return seg_ab, seg_bc
 
 
@@ -1034,7 +1015,7 @@ def _clothoid_path(A, B, theta0, theta1):
     return pts, u
 
 
-def _clothoid_run(P, tension, samples, max_spacing, closed=False):
+def _clothoid_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
     if n < 2:
@@ -1051,7 +1032,7 @@ def _clothoid_run(P, tension, samples, max_spacing, closed=False):
             def evaluate_dup(count, A=A, B=B):
                 return _linear(A, B, count)
 
-            segs.append(_sample_pair(evaluate_dup, A, B, samples, max_spacing))
+            segs.append(_sample_span(evaluate_dup, A, B, samples, max_spacing))
             continue
         path = _clothoid_path(A, B, angles[i], angles[j])
         if path is None:
@@ -1072,7 +1053,7 @@ def _clothoid_run(P, tension, samples, max_spacing, closed=False):
                 y = np.interp(us, u, dense[:, 1])
                 return np.column_stack((x, y))
 
-        segs.append(_sample_pair(evaluate, A, B, samples, max_spacing))
+        segs.append(_sample_span(evaluate, A, B, samples, max_spacing))
     return segs
 
 
@@ -1094,7 +1075,7 @@ def _interpolate_new_algorithm(P, tension, samples, max_spacing, closed, algorit
     if algorithm == ALGORITHM_BSPLINE:
         return _bspline_run(P, samples, max_spacing, closed=closed)
     if algorithm == ALGORITHM_CLOTHOID:
-        return _clothoid_run(P, tension, samples, max_spacing, closed=closed)
+        return _clothoid_run(P, samples, max_spacing, closed=closed)
     return []
 
 
@@ -1264,8 +1245,8 @@ def _bezier_arc_segments(P0, P1, P2, samples, max_spacing=None):
                 + (ts ** 2)[:, None] * P2
         return evaluate
 
-    first = _sample_pair(eval_span(0.0, 0.5), P0, P1, samples, max_spacing)
-    second = _sample_pair(eval_span(0.5, 1.0), P1, P2, samples, max_spacing)
+    first = _sample_span(eval_span(0.0, 0.5), P0, P1, samples, max_spacing)
+    second = _sample_span(eval_span(0.5, 1.0), P1, P2, samples, max_spacing)
     return first, second
 
 

@@ -27,7 +27,8 @@ FILES = ["__init__.py", "curveselector.py", "curveselector_help_dialog.py",
          "curveselector_settings_dialog.py", "curveselector_settings_dialog_base.ui", "doc.py",
          "settings.py", "shortcut_utils.py", "spline.py", "metadata.txt", "LICENSE", "README.md",
          "CREDITS.md"]
-FOLDERS = ["animations", "icons", "i18n", os.path.join("help", "source")]
+FOLDERS = ["animations", "icons", "i18n", os.path.join("help", "source"),
+           os.path.join("help", "build", "html")]
 SKIP_NAMES = {"__pycache__", ".buildinfo", ".doctrees", ".DS_Store"}
 SKIP_EXT = {".pyc", ".pyo"}
 
@@ -91,17 +92,6 @@ def main():
             if not os.path.isdir(folder_path):
                 continue
             for base, dirs, files in os.walk(folder_path):
-                dirs[:] = [d for d in dirs if d not in SKIP_NAMES and not d.startswith(".")]
-                for f in files:
-                    if f in SKIP_NAMES or f.startswith(".") or os.path.splitext(f)[1] in SKIP_EXT:
-                        continue
-                    path = os.path.join(base, f)
-                    rel = os.path.relpath(path, PLUGIN_DIR).replace(os.sep, "/")
-                    zf.write(path, PACKAGE + "/" + rel)
-        # documentation build is optional (only if it was built)
-        built_doc = os.path.join(PLUGIN_DIR, "help", "build", "html")
-        if os.path.isdir(built_doc):
-            for base, dirs, files in os.walk(built_doc):
                 dirs[:] = [d for d in dirs if d not in SKIP_NAMES and not d.startswith(".")]
                 for f in files:
                     if f in SKIP_NAMES or f.startswith(".") or os.path.splitext(f)[1] in SKIP_EXT:

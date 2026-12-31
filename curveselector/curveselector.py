@@ -29,8 +29,7 @@ from .curveselector_help_dialog import CurveAlgorithmHelpDialog
 from . import shortcut_utils as sc
 from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
 from .doc import doc_url, qgis_language
-from .spline import (Node, segments, join, sample_along, catmullRomSpline,  # noqa: F401
-                     DEFAULT_ALGORITHM)
+from .spline import Node, segments, join, sample_along
 
 # Set to True to get debug messages in the "CurveSelector" tab of the log panel
 DEBUG = False
@@ -640,20 +639,6 @@ class CurveSelectorTool(QgsMapToolCapture):
             return float(self.settingsDialog.TightnessSpinBox.value())
         return float(QgsSettings().value("curveselector/curveTension", 0.5, type=float))
 
-    def algorithm(self):
-        """Selected curve algorithm key (from settings.ALGORITHMS)."""
-        combo = getattr(self, "algorithmCombo", None)
-        if combo is not None:
-            data = combo.currentData()
-            if data:
-                return str(data)
-        return loadAlgorithm()
-
-    def algorithmChanged(self, *args):
-        """Toolbar selector changed: persist it and refresh the live preview."""
-        saveAlgorithm(self.algorithm())
-        self.updateCurve()
-
     def samples(self):
         """Points computed per curve segment: the intermediate nodes + both ends."""
         if self._dialogAlive():
@@ -664,13 +649,13 @@ class CurveSelectorTool(QgsMapToolCapture):
 
     def spacing(self):
         """Distance between the points of the "points along the curve" method (map units)."""
-        if self._dialogAlive() and hasattr(self.settingsDialog, "SpacingSpinBox"):
+        if self._dialogAlive():
             return float(self.settingsDialog.SpacingSpinBox.value())
         return float(QgsSettings().value("curveselector/pointSpacing", 10.0, type=float))
 
     def maxVertexSpacing(self):
         """Regular density: maximum distance between vertices (map units), None when off."""
-        if self._dialogAlive() and hasattr(self.settingsDialog, "VertexSpacingSpinBox"):
+        if self._dialogAlive():
             value = float(self.settingsDialog.VertexSpacingSpinBox.value())
         else:
             value = float(QgsSettings().value("curveselector/vertexSpacing", 0.0, type=float))
@@ -993,7 +978,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         """Curve segments; `light` ignores the regular density (fast checks on many vertices)."""
         max_spacing = None if light else self.maxVertexSpacing()
         return segments(nodes, self.tension(), self.samples(), closed, max_spacing,
-                        algorithm=self.algorithm())
+                        algorithm=loadAlgorithm())
 
     @staticmethod
     def _finalCount(nodes):
@@ -1294,6 +1279,10 @@ class CurveSelectorTool(QgsMapToolCapture):
             box = geometry.boundingBox()
         return geometry
 
+    def _layerTransform(self, layer):
+        return QgsCoordinateTransform(self.canvas.mapSettings().destinationCrs(), layer.crs(),
+                                      QgsProject.instance())
+
     def _candidates(self, layer, geometry):
         """Selected features if any, otherwise all the features touched by the geometry."""
         if layer.selectedFeatureCount():
@@ -1313,8 +1302,7 @@ class CurveSelectorTool(QgsMapToolCapture):
             layer.triggerRepaint()
             return done
         geometry = QgsGeometry(mapGeometry)
-        transform = QgsCoordinateTransform(self.canvas.mapSettings().destinationCrs(), layer.crs(),
-                                           QgsProject.instance())
+        transform = self._layerTransform(layer)
         if not transform.isShortCircuited():
             try:
                 geometry.transform(transform)
@@ -1344,8 +1332,7 @@ class CurveSelectorTool(QgsMapToolCapture):
         """Create a point every `spacing` (map units) along the validated curve."""
         if layer.geometryType() != Qgis.GeometryType.Point:
             return False
-        transform = QgsCoordinateTransform(self.canvas.mapSettings().destinationCrs(), layer.crs(),
-                                           QgsProject.instance())
+        transform = self._layerTransform(layer)
         context = layer.createExpressionContext()
         features = []
         for x, y in self._pointsAlong():
@@ -1394,8 +1381,7 @@ class CurveSelectorTool(QgsMapToolCapture):
             raw = [QgsPointXY(n.x, n.y) for n in self.nodes]
             if not raw:
                 return
-            xform = QgsCoordinateTransform(self.canvas.mapSettings().destinationCrs(), layer.crs(),
-                                           QgsProject.instance())
+            xform = self._layerTransform(layer)
             if not xform.isShortCircuited():
                 raw = [xform.transform(point) for point in raw]
             self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
@@ -1530,42 +1516,37 @@ class CurveSelectorTool(QgsMapToolCapture):
             delta_area = delta.area()
             request = QgsFeatureRequest().setFilterRect(delta_box).setNoAttributes()
             best = None
-            best_layer = None
             best_key = None
-            best_score = None
-            for other in (layer,):
-                for neighbour in other.getFeatures(request):
-                    if other is layer and neighbour.id() == fid:
-                        continue
-                    if not neighbour.hasGeometry():
-                        continue
-                    g = neighbour.geometry()
-                    if not g.boundingBox().intersects(delta_box):
-                        continue
-                    if mode == 'give' and not g.intersects(delta):
-                        continue
-                    inter = g.intersection(delta)
-                    if inter is None or inter.isEmpty():
-                        continue
-                    if mode == 'give' and inter.area() >= delta_area * 0.999:
-                        # a polygon that simply covers the strip (e.g. a map-sheet index layer) is not a neighbour
-                        continue
-                    score = (inter.area(), inter.length(), g.area())
-                    key = (1 if neighbour.id() in anchor_ids else 0, score)
-                    if best_key is None or key > best_key:
-                        best_key = key
-                        best_score = score
-                        best = neighbour
-                        best_layer = other
-            if best is None or best_score is None or (best_score[0] <= 0 and best_score[1] <= 0):
+            for neighbour in layer.getFeatures(request):
+                if neighbour.id() == fid:
+                    continue
+                if not neighbour.hasGeometry():
+                    continue
+                g = neighbour.geometry()
+                if not g.boundingBox().intersects(delta_box):
+                    continue
+                if mode == 'give' and not g.intersects(delta):
+                    continue
+                inter = g.intersection(delta)
+                if inter is None or inter.isEmpty():
+                    continue
+                if mode == 'give' and inter.area() >= delta_area * 0.999:
+                    # a polygon that simply covers the strip (e.g. a map-sheet index layer) is not a neighbour
+                    continue
+                score = (inter.area(), inter.length(), g.area())
+                key = (1 if neighbour.id() in anchor_ids else 0, score)
+                if best_key is None or key > best_key:
+                    best_key = key
+                    best = neighbour
+            if best is None or (best_key[1][0] <= 0 and best_key[1][1] <= 0):
                 continue
             nb = QgsGeometry(best.geometry())
             result = nb.combine(delta) if mode == 'give' else nb.difference(delta)
             if result.isEmpty():
                 continue
-            result = self._coerce(result, best_layer)
+            result = self._coerce(result, layer)
             if result is not None:
-                best_layer.changeGeometry(best.id(), result)
+                layer.changeGeometry(best.id(), result)
 
     def _lineEndsInside(self, polygon, points):
         """True when the reshape line starts and ends inside the polygon (QGIS reshape rejects these)."""

@@ -157,6 +157,10 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def tr(self, message):
         return QCoreApplication.translate('CurveSelector', message)
 
+    def _spacingToolTip(self):
+        return self.tr("곡선 위 점 배치 방법으로 만든 점 사이의 거리, 지도 단위 "
+                       "(Distance between the points created by the \"Points along the curve\" method, in map units)")
+
     def actionFor(self, name):
         """QAction matching the accessible name of a QKeySequenceEdit."""
         action = self.actions.get(name)
@@ -292,7 +296,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         box.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
 
     def setDocumentationLink(self):
-        """About tab: link to the documentation (local copy in the QGIS language, or online)."""
+        """About tab: link to the local documentation copy in the QGIS language."""
         for label in (self.HelpLabel, self.HelpWebLink):
             label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.HelpLabel.setText(self.tr("플러그인 사용 안내서 (The user guide of the plugin):"))
@@ -404,9 +408,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.SpacingSpinBox.setValue(10.0)
         self.SpacingSpinBox.setClearValue(10.0)
         self.SpacingSpinBox.setMinimumWidth(self.NodeSpinBox.minimumWidth())
-        self.SpacingSpinBox.setToolTip(self.tr("곡선 위 점 배치 방법으로 만든 점 사이의 거리, 지도 단위 "
-                                               "(Distance between the points created by the \"Points along the curve\" "
-                                               "method, in map units)"))
+        self.SpacingSpinBox.setToolTip(self._spacingToolTip())
         row.addWidget(icon)
         row.addWidget(label)
         row.addStretch(1)
@@ -558,12 +560,11 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.setShortcuts()
         self.fitToPage()
         self.setFocus()
-        if hasattr(self, "CurveAlgorithmCombo"):
-            index = self.CurveAlgorithmCombo.findData(loadAlgorithm())
-            if index >= 0 and index != self.CurveAlgorithmCombo.currentIndex():
-                blocker = QSignalBlocker(self.CurveAlgorithmCombo)
-                self.CurveAlgorithmCombo.setCurrentIndex(index)
-                del blocker
+        index = self.CurveAlgorithmCombo.findData(loadAlgorithm())
+        if index >= 0 and index != self.CurveAlgorithmCombo.currentIndex():
+            blocker = QSignalBlocker(self.CurveAlgorithmCombo)
+            self.CurveAlgorithmCombo.setCurrentIndex(index)
+            del blocker
         self.snapshot()
         super(CurveSelectorSettingsDialog, self).showEvent(event)
 
@@ -573,8 +574,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for _, widgetName, _, _ in SETTINGS:
             widget = getattr(self, widgetName)
             self.initial_values[widgetName] = widgetValue(widget)
-        if hasattr(self, "CurveAlgorithmCombo"):
-            self.initial_values["CurveAlgorithmCombo"] = self.CurveAlgorithmCombo.currentData()
+        self.initial_values["CurveAlgorithmCombo"] = self.CurveAlgorithmCombo.currentData()
         for child in self.sequencesEdit:
             self.initial_values[child.accessibleName()] = self.lineEditOf(child).text()
 
@@ -587,7 +587,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
             if widgetName not in self.initial_values:
                 continue
             setWidgetValue(widget, self.initial_values[widgetName])
-        if "CurveAlgorithmCombo" in self.initial_values and hasattr(self, "CurveAlgorithmCombo"):
+        if "CurveAlgorithmCombo" in self.initial_values:
             index = self.CurveAlgorithmCombo.findData(self.initial_values["CurveAlgorithmCombo"])
             if index >= 0 and index != self.CurveAlgorithmCombo.currentIndex():
                 self.CurveAlgorithmCombo.setCurrentIndex(index)
@@ -599,10 +599,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
     def saveSettings(self):
         for _, widgetName, _, _ in SETTINGS:
             saveSettings(getattr(self, widgetName))
-        if hasattr(self, "CurveAlgorithmCombo"):
-            data = self.CurveAlgorithmCombo.currentData()
-            if data:
-                saveAlgorithm(data)
+        data = self.CurveAlgorithmCombo.currentData()
+        if data:
+            saveAlgorithm(data)
         self.snapshot()
 
     def restoreSettings(self):
@@ -610,10 +609,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for _, widgetName, _, default in SETTINGS:
             widget = getattr(self, widgetName)
             setWidgetValue(widget, default)
-        if hasattr(self, "CurveAlgorithmCombo"):
-            index = self.CurveAlgorithmCombo.findData("catmull-rom")
-            if index >= 0:
-                self.CurveAlgorithmCombo.setCurrentIndex(index)
+        index = self.CurveAlgorithmCombo.findData("catmull-rom")
+        if index >= 0:
+            self.CurveAlgorithmCombo.setCurrentIndex(index)
         for child in self.sequencesEdit:
             action = self.actionFor(child.accessibleName())
             if action is not None:
@@ -847,8 +845,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for widget in (self.SpacingSpinBox, self.SpacingLabel):
             widget.setEnabled(point_layer)
         if point_layer:
-            tip = self.tr("곡선 위 점 배치 방법으로 만든 점 사이의 거리, 지도 단위 "
-                          "(Distance between the points created by the \"Points along the curve\" method, in map units)")
+            tip = self._spacingToolTip()
         else:
             tip = self.tr("활성 레이어가 포인트 레이어일 때만 사용할 수 있습니다 (\"곡선 위 점 배치\" 방법) "
                           "(Only available when the active layer is a point layer (\"Points along the curve\" method).)")

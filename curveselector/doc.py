@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # ---------------------------------------------------------------------------
 # CurveSelector - QGIS plugin
-# Location of the user documentation (local or online).
+# Location of the local user documentation.
 #
 # Copyright (C) 2026 Sébastien Poudroux / Kheper 3D
 # Contact: sebastien.poudroux@kheper3d.com
@@ -16,11 +16,6 @@ import os
 
 from qgis.PyQt.QtCore import QUrl, QLocale
 from qgis.core import QgsApplication, QgsSettings
-
-# Address of the online documentation, "{lang}" being replaced by "fr" or "en",
-# e.g. "https://<user>.github.io/curveselector/{lang}/index.html".
-# Leave empty while the documentation is not online: the local copy is used.
-ONLINE_DOC_URL = ""
 
 _HELP_DIR = os.path.join(os.path.dirname(__file__), "help", "build", "html")
 
@@ -54,11 +49,6 @@ def local_doc_path(lang=None):
 
 
 def doc_url(lang=None):
-    """QUrl of the documentation: the local copy if it is installed, otherwise the online one."""
-    lang = lang or doc_language()
-    path = local_doc_path(lang)
-    if path:
-        return QUrl.fromLocalFile(path)
-    if ONLINE_DOC_URL:
-        return QUrl(ONLINE_DOC_URL.format(lang=lang))
-    return None
+    """QUrl of the local documentation copy, or None if it is not installed."""
+    path = local_doc_path(lang or doc_language())
+    return QUrl.fromLocalFile(path) if path else None
