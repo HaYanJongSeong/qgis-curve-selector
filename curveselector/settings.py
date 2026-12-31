@@ -14,31 +14,34 @@ from qgis.core import QgsSettings
 from qgis.gui import QgsColorButton
 from qgis.PyQt.QtGui import QColor
 
-DEFAULT_ALGORITHM = "catmull-rom"
+from .spline import ALGORITHMS as CURVE_ALGORITHMS
+from .spline import DEFAULT_ALGORITHM
 
-ALGORITHMS = [
-    ("catmull-rom", "Catmull-Rom"),
-    ("bezier", "Bézier"),
-    ("nurbs", "NURBS"),
-    ("akima", "Akima"),
-    ("arc3", "3점 원호 (3-point arc)"),
-    ("chaikin", "Chaikin"),
-    ("tcb", "TCB"),
-    ("pchip", "단조 3차 (Monotone)"),
-    ("natural", "자연 3차 (Natural cubic)"),
-    ("bspline", "B-스플라인 (B-spline)"),
-    ("clothoid", "클로소이드 (Clothoid)"),
-]
+ALGORITHM_LABELS = {
+    "catmull-rom": "Catmull-Rom",
+    "bezier": "Bézier",
+    "nurbs": "NURBS",
+    "akima": "Akima",
+    "arc3": "3점 원호 (3-point arc)",
+    "chaikin": "Chaikin",
+    "tcb": "TCB",
+    "pchip": "단조 3차 (Monotone)",
+    "natural": "자연 3차 (Natural cubic)",
+    "bspline": "B-스플라인 (B-spline)",
+    "clothoid": "클로소이드 (Clothoid)",
+}
+# UI combo entries in the canonical engine order.
+ALGORITHMS = [(key, ALGORITHM_LABELS[key]) for key in CURVE_ALGORITHMS]
 
 
 def loadAlgorithm():
     """Curve algorithm saved for the toolbar selector (key from ALGORITHMS)."""
     value = QgsSettings().value("curveselector/curveAlgorithm", DEFAULT_ALGORITHM, type=str)
-    return value if any(value == key for key, _ in ALGORITHMS) else DEFAULT_ALGORITHM
+    return value if value in ALGORITHM_LABELS else DEFAULT_ALGORITHM
 
 
 def saveAlgorithm(value):
-    if any(value == key for key, _ in ALGORITHMS):
+    if value in ALGORITHM_LABELS:
         QgsSettings().setValue("curveselector/curveAlgorithm", value)
 
 
@@ -68,13 +71,15 @@ def setWidgetValue(widget, value):
         widget.setValue(value)
 
 
-def loadValues(widget):
+def loadValues(dialog):
+    """Load every SETTINGS widget of `dialog` from QgsSettings."""
+    settings = QgsSettings()
     for key, widgetName, type_, default in SETTINGS:
-        if widgetName == widget.objectName():
-            return QgsSettings().value(key, default, type=type_)
+        setWidgetValue(getattr(dialog, widgetName), settings.value(key, default, type=type_))
 
 
-def saveSettings(widget):
+def saveSettings(dialog):
+    """Save every SETTINGS widget of `dialog` to QgsSettings."""
+    settings = QgsSettings()
     for key, widgetName, _, _ in SETTINGS:
-        if widgetName == widget.objectName():
-            QgsSettings().setValue(key, widgetValue(widget))
+        settings.setValue(key, widgetValue(getattr(dialog, widgetName)))

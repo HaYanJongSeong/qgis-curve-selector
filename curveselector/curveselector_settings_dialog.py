@@ -41,16 +41,16 @@ from . import shortcut_utils as sc
 from .doc import doc_url
 from .settings import (
     ALGORITHMS,
+    DEFAULT_ALGORITHM,
     SETTINGS,
     loadAlgorithm,
-    loadValues,
     saveAlgorithm,
-    saveSettings,
     setWidgetValue,
     widgetValue,
 )
+from .settings import loadValues as loadSettingsValues
+from .settings import saveSettings as saveSettingsValues
 
-# This loads your .ui file so that PyQt can populate your plugin with the elements from Qt Designer
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'curveselector_settings_dialog_base.ui'))
 
@@ -162,17 +162,21 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         if self.iface is not None:
             self.iface.mapCanvas().currentLayerChanged.connect(self.updatePointsSpacingState)
         self.updatePointsSpacingState()
-        self.FillColorButton.colorClicked.connect(self.createFillcolorDialog)
-        self.FillColorButton.menu().aboutToHide.connect(self.fillColorButtonMenuIsHidding)
-        self.LineColorButton.colorClicked.connect(self.createLinecolorDialog)
-        self.LineColorButton.menu().aboutToHide.connect(self.lineColorButtonMenuIsHidding)
+        self.FillColorButton.colorClicked.connect(
+            lambda *_: self._createColorDialog(self.FillColorButton))
+        self.FillColorButton.menu().aboutToHide.connect(
+            lambda: self._colorButtonMenuHidden(self.FillColorButton))
+        self.LineColorButton.colorClicked.connect(
+            lambda *_: self._createColorDialog(self.LineColorButton))
+        self.LineColorButton.menu().aboutToHide.connect(
+            lambda: self._colorButtonMenuHidden(self.LineColorButton))
 
         self.buttonBox.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(self.restoreSettings)
         self.buttonBox.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.saveSettings)
         self.rejected.connect(self.resetSettings)
         self.accepted.connect(self.saveSettings)
 
-    # ------------------------------------------------------------------ helpers
+    # helpers
     def tr(self, message):
         return QCoreApplication.translate('CurveSelector', message)
 
@@ -283,7 +287,9 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                         self.tr("원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D "
                                 "(Original Catmull-Digitize by Sébastien Poudroux / Kheper 3D)"), box)
         self.WebsiteLink.setParent(box)
-        self.WebsiteLink.setText('<a href="https://github.com/HaYanJongSeong/qgis-curve-selector">github.com/HaYanJongSeong/qgis-curve-selector</a>')
+        self.WebsiteLink.setText(
+            '<a href="https://github.com/HaYanJongSeong/qgis-curve-selector">'
+            'github.com/HaYanJongSeong/qgis-curve-selector</a>')
         self.WebsiteLink.setOpenExternalLinks(True)
         copyright_label = QLabel(self.tr("© 2026 Seong (HaYanJongSeong) — CurveSelector 수정 부분 / "
                                          "원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D; "
@@ -338,7 +344,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.HelpWebLink.setTextFormat(Qt.TextFormat.RichText)
         self.HelpWebLink.setOpenExternalLinks(True)
 
-    # ------------------------------------------------------------------ layout
+    # layout
     def addCurveAlgorithmWidget(self):
         """Curve algorithm selector added at the top of the interpolation group box."""
         row = QHBoxLayout()
@@ -382,7 +388,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.InterpolationGroupBox.layout().insertLayout(0, row)
 
     def onAlgorithmChanged(self, *args):
-        data = self.CurveAlgorithmCombo.currentData() or "catmull-rom"
+        data = self.CurveAlgorithmCombo.currentData() or DEFAULT_ALGORITHM
         saveAlgorithm(data)
         self.algorithmChange.emit(data)
 
@@ -474,42 +480,45 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         row.addWidget(edit)
         self.ToolsGroupBox.layout().addLayout(row)
 
+    @staticmethod
+    def _setRelaxedSize(widget):
+        widget.setMinimumSize(0, 0)
+        widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+
+    def _relaxWidget(self, widget):
+        """Free the fixed sizes of one widget of the settings pages."""
+        if isinstance(widget, QLabel):
+            pixmap = widget.pixmap()
+            if pixmap is not None and not pixmap.isNull():
+                return  # icons and logo keep their size
+            self._setRelaxedSize(widget)
+            widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+        elif isinstance(widget, QGroupBox):
+            self._setRelaxedSize(widget)
+            widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+            if widget.layout() is None:
+                # content placed at absolute positions (e.g. the "Author" box): put it in a layout
+                children = [c for c in widget.children() if isinstance(c, QWidget)]
+                layout = QVBoxLayout(widget)
+                for child in children:
+                    self._setRelaxedSize(child)
+                    layout.addWidget(child)
+        elif widget.objectName().startswith("layoutWidget"):
+            self._setRelaxedSize(widget)
+
     def relaxSizes(self):
         """
         The .ui file fixes many sizes (dialog, pages, labels): texts are truncated and the dialog
         cannot follow its content. Free them and let the dialog take the size of the current page.
         """
-        self.setMinimumSize(0, 0)
-        self.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+        self._setRelaxedSize(self)
         for widget in [self.stackedWidget] + [self.stackedWidget.widget(i) for i in range(self.stackedWidget.count())]:
             if widget.layout() is not None:
                 # a "minimum size" constraint would pin the page to its biggest size, even when hidden
                 widget.layout().setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-            widget.setMinimumSize(0, 0)
-            widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+            self._setRelaxedSize(widget)
         for widget in self.stackedWidget.findChildren(QWidget):
-            if isinstance(widget, QLabel):
-                pixmap = widget.pixmap()
-                if pixmap is not None and not pixmap.isNull():
-                    continue  # icons and logo keep their size
-                widget.setMinimumSize(0, 0)
-                widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
-                widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-            elif isinstance(widget, QGroupBox):
-                widget.setMinimumSize(0, 0)
-                widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
-                widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-                if widget.layout() is None:
-                    # content placed at absolute positions (e.g. the "Author" box): put it in a layout
-                    children = [c for c in widget.children() if isinstance(c, QWidget)]
-                    layout = QVBoxLayout(widget)
-                    for child in children:
-                        child.setMinimumSize(0, 0)
-                        child.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
-                        layout.addWidget(child)
-            elif widget.objectName().startswith("layoutWidget"):
-                widget.setMinimumSize(0, 0)
-                widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+            self._relaxWidget(widget)
         # numeric fields: wide enough to show their whole value, all aligned
         spinBoxes = [self.LineWidthSpinBox, self.TightnessSpinBox, self.NodeSpinBox, self.SpacingSpinBox,
                      self.VertexSpacingSpinBox]
@@ -560,7 +569,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.layout().invalidate()
         self.layout().activate()
 
-    # ------------------------------------------------------------------ shortcuts
+    # shortcuts
     def setShortcuts(self):
         """Display the current shortcuts (they may have been changed in the QGIS shortcuts manager)."""
         for child in self.sequencesEdit:
@@ -628,8 +637,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                 self.assignShortcut(child, self.initial_values[name])
 
     def saveSettings(self):
-        for _, widgetName, _, _ in SETTINGS:
-            saveSettings(getattr(self, widgetName))
+        saveSettingsValues(self)
         data = self.CurveAlgorithmCombo.currentData()
         if data:
             saveAlgorithm(data)
@@ -640,7 +648,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for _, widgetName, _, default in SETTINGS:
             widget = getattr(self, widgetName)
             setWidgetValue(widget, default)
-        index = self.CurveAlgorithmCombo.findData("catmull-rom")
+        index = self.CurveAlgorithmCombo.findData(DEFAULT_ALGORITHM)
         if index >= 0:
             self.CurveAlgorithmCombo.setCurrentIndex(index)
         for child in self.sequencesEdit:
@@ -649,10 +657,7 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
                 self.assignShortcut(child, sc.default_text(action))
 
     def loadValues(self):
-        for _, widgetName, _, _ in SETTINGS:
-            widget = getattr(self, widgetName)
-            value = loadValues(widget)
-            setWidgetValue(widget, value)
+        loadSettingsValues(self)
 
     def resetState(self, target):
         """Clear button of a QKeySequenceEdit."""
@@ -668,20 +673,14 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
             width = width + 26
         target.setFixedSize(width, 20)
 
-    # ------------------------------------------------------------------ colors
-    def fillColorButtonMenuIsHidding(self):
+    # colors
+    def _colorButtonMenuHidden(self, button):
         # We block the native QgsColorDialog exec() and open a new QgsColorDialog with show() instead.
         # Thus we keep signals and slots (live preview)
-        selectColorAction = self.FillColorButton.menu().actions()[-1]
-        if self.FillColorButton.menu().activeAction() == selectColorAction:
+        selectColorAction = button.menu().actions()[-1]
+        if button.menu().activeAction() == selectColorAction:
             self.blocker = QSignalBlocker(selectColorAction)
-            self.createFillcolorDialog()
-
-    def lineColorButtonMenuIsHidding(self):
-        selectColorAction = self.LineColorButton.menu().actions()[-1]
-        if self.LineColorButton.menu().activeAction() == selectColorAction:
-            self.blocker = QSignalBlocker(selectColorAction)
-            self.createLinecolorDialog()
+            self._createColorDialog(button)
 
     def _createColorDialog(self, button):
         self.colorBeforeDialog = QColor(button.color())
@@ -696,18 +695,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         self.dialog.finished.connect(self.restoreSignal)
         self.dialog.show()
 
-    def createFillcolorDialog(self, *args):
-        self._createColorDialog(self.FillColorButton)
-
-    def createLinecolorDialog(self, *args):
-        self._createColorDialog(self.LineColorButton)
-
     def restoreSignal(self, *args):
         if self.blocker:
             self.blocker.unblock()
             self.blocker = None
 
-    # ------------------------------------------------------------------ key capture
+    # key capture
     def eventFilter(self, obj, event):
         if obj not in self.sequencesEdit:
             return False
@@ -784,13 +777,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         return False
 
     def _confirmReassign(self, name):
-        msgBox = QMessageBox(self)
-        msgBox.setWindowTitle(self.tr("CurveSelector"))
-        msgBox.setText(self.tr("이 단축키는 이미 작업 \"{0}\"에 지정되어 있습니다. 다시 지정할까요? "
-                               "(This shortcut is already assigned to action \"{0}\". Reassign?)").format(name))
-        msgBox.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
-        msgBox.setDefaultButton(QMessageBox.StandardButton.Yes)
-        return msgBox.exec() == QMessageBox.StandardButton.Yes
+        return QMessageBox.question(
+            self, self.tr("CurveSelector"),
+            self.tr("이 단축키는 이미 작업 \"{0}\"에 지정되어 있습니다. 다시 지정할까요? "
+                    "(This shortcut is already assigned to action \"{0}\". Reassign?)").format(name),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes) == QMessageBox.StandardButton.Yes
 
     def updateShortcutSequence(self, obj, sequence, previousSequence=""):
         text = (sequence.toString(QKeySequence.SequenceFormat.NativeText)

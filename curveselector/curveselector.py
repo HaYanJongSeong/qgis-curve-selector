@@ -31,20 +31,17 @@ from qgis.core import (
 )
 from qgis.gui import QgsGui, QgsMapCanvasTracer, QgsMapToolCapture, QgsRubberBand, QgsSnapIndicator, QgsVertexMarker
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import QCoreApplication, Qt, QTranslator
-from qgis.PyQt.QtGui import QColor, QCursor, QDesktopServices, QIcon
+from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtGui import QCursor, QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QActionGroup, QComboBox, QLabel, QMenu, QToolButton, QWidgetAction
 
 from . import shortcut_utils as sc
 from .curveselector_help_dialog import CurveAlgorithmHelpDialog
 from .curveselector_settings_dialog import CurveSelectorSettingsDialog
-from .doc import doc_url, qgis_language
+from .doc import doc_url
 from .operations import PLUGIN_NAME, OperationsMixin, logError, tr
-from .settings import ALGORITHMS, loadAlgorithm, saveAlgorithm
+from .settings import ALGORITHMS, SETTINGS, loadAlgorithm, saveAlgorithm, widgetValue
 from .spline import Node, join, preview_parts, sample_along, segments
-
-# Set to True to get debug messages in the "CurveSelector" tab of the log panel
-DEBUG = False
 
 ICONS = os.path.join(os.path.dirname(__file__), "icons", "")
 
@@ -87,11 +84,6 @@ ACTION_LABELS = {
 }
 
 
-def log(*args):
-    if DEBUG:
-        QgsMessageLog.logMessage(" ".join(str(a) for a in args), PLUGIN_NAME, Qgis.MessageLevel.Info)
-
-
 def is_capture_layer(layer):
     """Vector layer the tool can work on: lines, polygons, or points (points along the curve)."""
     return (isinstance(layer, QgsVectorLayer) and layer.isValid() and layer.isSpatial()
@@ -127,7 +119,7 @@ def has_geometries(layer):
 
 
 class CurveSelector:
-    """QGIS Plugin Implementation."""
+    """Plugin entry point: toolbar actions, settings dialog and live preview wiring."""
 
     # attribute, object name, accessible name (action text suffix), icon, default shortcut
     ACTIONS = (
@@ -166,25 +158,15 @@ class CurveSelector:
         """
         self.iface = iface
         self.canvas = self.iface.mapCanvas()
-        self.plugin_dir = os.path.dirname(__file__)
-        self.translator = None
-        locale = qgis_language() or "en"
-        locale_path = os.path.join(self.plugin_dir, 'i18n', f'CurveSelector_{locale}.qm')
-        if os.path.exists(locale_path):
-            self.translator = QTranslator()
-            if self.translator.load(locale_path):
-                QCoreApplication.installTranslator(self.translator)
-            else:
-                self.translator = None
-
         self.editButton = self.iface.actionToggleEditing()
         self.mapTool = None
-        self.formerTool = None
         self.customMapTool = None
         self.watchedLayer = None
         self.hasGeometriesCache = None
         self.allActions = []
         self.actionsByName = {}
+        self.algorithmCombo = None
+        self.settingsDialog = None
         self.curveHelpDialog = None
         self.curveHelpAction = None
 
@@ -192,7 +174,7 @@ class CurveSelector:
     def tr(self, message):
         return tr(message)
 
-    # ------------------------------------------------------------------ GUI
+    # GUI
     def initGui(self):
         """Create the menu entries and toolbar icons inside the QGIS GUI."""
         main_window = self.iface.mainWindow()
@@ -313,7 +295,7 @@ class CurveSelector:
             button.setChecked(False)
             button.setEnabled(False)
 
-    # ------------------------------------------------------------------ slots
+    # slots
     def cuspNode(self):
         self.customMapTool.cuspNodeTriggered = True
 
@@ -333,7 +315,6 @@ class CurveSelector:
 
     def getMapTool(self, currentTool, formerTool=None):
         self.mapTool = currentTool
-        self.formerTool = formerTool
         ours = currentTool is self.customMapTool
         self.toolButton.setChecked(ours)
         if not ours:
@@ -363,7 +344,8 @@ class CurveSelector:
                 try:
                     signal.disconnect(slot)
                 except TypeError as exc:
-                    log("_unwatchLayer: disconnect failed", exc)
+                    QgsMessageLog.logMessage(f"_unwatchLayer: disconnect failed: {exc}", PLUGIN_NAME,
+                                             Qgis.MessageLevel.Warning)
         self.watchedLayer = None
         self.hasGeometriesCache = None
 
@@ -461,9 +443,8 @@ class CurveSelector:
 
     def algorithm(self):
         """Curve algorithm chosen in the toolbar selector."""
-        combo = getattr(self, "algorithmCombo", None)
-        if combo is not None:
-            data = combo.currentData()
+        if self.algorithmCombo is not None:
+            data = self.algorithmCombo.currentData()
             if data:
                 return str(data)
         return loadAlgorithm()
@@ -475,7 +456,7 @@ class CurveSelector:
 
     def syncAlgorithmCombo(self, value):
         """Settings dialog changed the algorithm: mirror it in the toolbar selector."""
-        combo = getattr(self, "algorithmCombo", None)
+        combo = self.algorithmCombo
         if combo is not None:
             index = combo.findData(str(value))
             if index >= 0 and index != combo.currentIndex():
@@ -484,7 +465,7 @@ class CurveSelector:
         self.updateCurve()
 
     def _curveHelpParent(self):
-        settings = getattr(self, "settingsDialog", None)
+        settings = self.settingsDialog
         if settings is not None and not sip.isdeleted(settings) and settings.isVisible():
             return settings
         return self.iface.mainWindow()
@@ -492,7 +473,7 @@ class CurveSelector:
     def openCurveHelp(self, *args):
         """Open the per-algorithm animated help (modeless, one instance kept)."""
         parent = self._curveHelpParent()
-        dialog = getattr(self, "curveHelpDialog", None)
+        dialog = self.curveHelpDialog
         if dialog is not None and not sip.isdeleted(dialog):
             if dialog.parent() is not parent:
                 dialog.setParent(parent)
@@ -508,14 +489,14 @@ class CurveSelector:
         dialog.activateWindow()
 
     def _curveHelpFinished(self, *args):
-        dialog = getattr(self, "curveHelpDialog", None)
+        dialog = self.curveHelpDialog
         if dialog is not None and not sip.isdeleted(dialog):
             dialog.deleteLater()
         self.curveHelpDialog = None
 
     def restoreLastTool(self, *args):
-        dialog = getattr(self, "curveHelpDialog", None)
-        settings = getattr(self, "settingsDialog", None)
+        dialog = self.curveHelpDialog
+        settings = self.settingsDialog
         if (dialog is not None and not sip.isdeleted(dialog) and settings is not None
                 and not sip.isdeleted(settings) and dialog.parent() is settings):
             dialog.close()
@@ -540,7 +521,8 @@ class CurveSelector:
             try:
                 signal.disconnect(slot)
             except TypeError as exc:
-                log("unload: disconnect failed", exc)
+                QgsMessageLog.logMessage(f"unload: disconnect failed: {exc}", PLUGIN_NAME,
+                                         Qgis.MessageLevel.Warning)
         self._unwatchLayer()
 
         for action in self.allActions:
@@ -550,12 +532,12 @@ class CurveSelector:
         for action in (self.accessParametersTab, self.accessShortcutsTab):
             self.iface.mainWindow().removeAction(action)
 
-        dialog = getattr(self, "curveHelpDialog", None)
+        dialog = self.curveHelpDialog
         if dialog is not None and not sip.isdeleted(dialog):
             dialog.close()
             dialog.deleteLater()
         self.curveHelpDialog = None
-        action = getattr(self, "curveHelpAction", None)
+        action = self.curveHelpAction
         if action is not None and not sip.isdeleted(action):
             self.toolbar.removeAction(action)
             action.deleteLater()
@@ -565,8 +547,6 @@ class CurveSelector:
         self.settingsDialog.cleanup()
         self.settingsDialog.close()
         self.settingsDialog.deleteLater()
-        if self.translator is not None:
-            QCoreApplication.removeTranslator(self.translator)
         self.customMapTool = None
 
 
@@ -580,7 +560,6 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
         super().__init__(canvas, cadDockWidget, QgsMapToolCapture.CaptureMode.CaptureNone)
         self.iface = iface
         self.canvas = canvas
-        self.cadDockWidget = cadDockWidget
         self.settingsDialog = settingsDialog
         self.method = toolButtonAction
         self.cuspAction = cuspAction
@@ -629,61 +608,53 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             try:
                 signal.disconnect(slot)
             except TypeError as exc:
-                log("cleanup: disconnect failed", exc)
+                QgsMessageLog.logMessage(f"cleanup: disconnect failed: {exc}", PLUGIN_NAME,
+                                         Qgis.MessageLevel.Warning)
         self.stopCapturing()
         try:
             self.snapper.removeExtraSnapLayer(self.extraSnapLayer)
         except RuntimeError as exc:
-            log("cleanup: removeExtraSnapLayer failed", exc)
+            QgsMessageLog.logMessage(f"cleanup: removeExtraSnapLayer failed: {exc}", PLUGIN_NAME,
+                                     Qgis.MessageLevel.Warning)
         for item in (self.rubberBand, self.tempRubberBand, self.pointsBand):
             self._removeItem(item)
         self.snapIndicator.setMatch(QgsPointLocator.Match())
 
-    # ------------------------------------------------------------ parameters
+    # parameters
     def _dialogAlive(self):
         return self.settingsDialog is not None and not sip.isdeleted(self.settingsDialog)
 
-    def tension(self):
+    def _setting(self, widgetName):
+        """Current value of a SETTINGS widget, from the dialog or the saved QgsSettings value."""
+        key, _, type_, default = next(entry for entry in SETTINGS if entry[1] == widgetName)
         if self._dialogAlive():
-            return float(self.settingsDialog.TightnessSpinBox.value())
-        return float(QgsSettings().value("curveselector/curveTension", 0.5, type=float))
+            return widgetValue(getattr(self.settingsDialog, widgetName))
+        return QgsSettings().value(key, default, type=type_)
+
+    def tension(self):
+        return float(self._setting("TightnessSpinBox"))
 
     def samples(self):
         """Points computed per curve segment: the intermediate nodes + both ends."""
-        if self._dialogAlive():
-            nodes = int(self.settingsDialog.NodeSpinBox.value())
-        else:
-            nodes = int(QgsSettings().value("curveselector/nodes", 10, type=int))
-        return max(0, nodes) + 2
+        return max(0, int(self._setting("NodeSpinBox"))) + 2
 
     def spacing(self):
         """Distance between the points of the "points along the curve" method (map units)."""
-        if self._dialogAlive():
-            return float(self.settingsDialog.SpacingSpinBox.value())
-        return float(QgsSettings().value("curveselector/pointSpacing", 10.0, type=float))
+        return float(self._setting("SpacingSpinBox"))
 
     def maxVertexSpacing(self):
         """Regular density: maximum distance between vertices (map units), None when off."""
-        if self._dialogAlive():
-            value = float(self.settingsDialog.VertexSpacingSpinBox.value())
-        else:
-            value = float(QgsSettings().value("curveselector/vertexSpacing", 0.0, type=float))
+        value = float(self._setting("VertexSpacingSpinBox"))
         return value if value > 0 else None
 
     def lineWidth(self):
-        if self._dialogAlive():
-            return int(self.settingsDialog.LineWidthSpinBox.value())
-        return int(QgsSettings().value("curveselector/lineWidth", 1, type=int))
+        return int(self._setting("LineWidthSpinBox"))
 
     def lineColor(self):
-        if self._dialogAlive():
-            return self.settingsDialog.LineColorButton.color()
-        return QgsSettings().value("curveselector/lineColor", QColor(255, 0, 0, 200))
+        return self._setting("LineColorButton")
 
     def fillColor(self):
-        if self._dialogAlive():
-            return self.settingsDialog.FillColorButton.color()
-        return QgsSettings().value("curveselector/fillColor", QColor(255, 0, 0, 30))
+        return self._setting("FillColorButton")
 
     def setMethod(self, action):
         self.method = action
@@ -703,7 +674,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
         return (self.layerGeometryType() == Qgis.GeometryType.Polygon
                 and self.methodName() not in LINE_CAPTURE_METHODS)
 
-    # ------------------------------------------------------------ map tool
+    # map tool
     def activate(self):
         self.snapper.addExtraSnapLayer(self.extraSnapLayer)
         QgsMapToolCapture.activate(self)
@@ -891,7 +862,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
                       "(Move the mouse to adjust the closing, right click to validate)."))
         return True
 
-    # ------------------------------------------------------------ keyboard
+    # keyboard
     def keyPressEvent(self, event):
         if not self._dialogAlive():
             event.ignore()
@@ -926,7 +897,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             self.cuspNodeTriggered = False
         event.ignore()
 
-    # ------------------------------------------------------------ editing
+    # editing
     def undo(self, isAutoRepeat=False):
         """Remove the last clicked node (or leave the closing adjustment)."""
         if not self.nodes:
@@ -985,30 +956,20 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
         finally:
             self.stopCapturing()
 
-    # ------------------------------------------------------------ geometry
+    # geometry
     def _segments(self, nodes, closed=False, light=False):
         """Curve segments; `light` ignores the regular density (fast checks on many vertices)."""
         max_spacing = None if light else self.maxVertexSpacing()
         return segments(nodes, self.tension(), self.samples(), closed, max_spacing,
                         algorithm=loadAlgorithm())
 
-    @staticmethod
-    def _finalCount(nodes):
-        """
-        Number of segments that no longer depend on the next click (drawn in solid line):
-        every segment up to the last clicked node is solid as soon as the node is clicked (like the
-        native QGIS tools); only the preview from the last node to the cursor stays dotted.
-        """
-        n = len(nodes)
-        if n < 2:
-            return 0
-        return n - 1
-
     def _solidPoints(self, light=False):
         """Validated part of the shape (map coordinates)."""
         if self.closing or (self.isPolygonCapture() and len(self.nodes) >= 3):
             return join(self._segments(self.nodes, closed=True, light=light))
-        return join(self._segments(self.nodes, light=light)[:self._finalCount(self.nodes)])
+        # every segment up to the last clicked node is solid as soon as the node is clicked;
+        # only the preview from the last node to the cursor stays dotted
+        return join(self._segments(self.nodes, light=light)[:max(0, len(self.nodes) - 1)])
 
     def currentGeometry(self, light=False):
         """Geometry of the validated part in map coordinates."""
@@ -1086,7 +1047,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             geom = QgsGeometry.fromPolylineXY(points)
         self.extraSnapLayer.changeGeometry(self.mExtraSnapFeatureId, geom)
 
-    # ------------------------------------------------------------ style & markers
+    # style & markers
     def applyStyle(self, render=True):
         width = self.lineWidth()
         line_color = self.lineColor()
@@ -1161,7 +1122,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             self._removeItem(marker)
         self.geometryError = []
 
-    # ------------------------------------------------------------ messages
+    # messages
     def _bar(self):
         return self.iface.messageBar()
 
@@ -1171,27 +1132,21 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
     def _info(self, text, duration=3):
         self._bar().pushMessage(tr("CurveSelector"), text, level=Qgis.MessageLevel.Info, duration=duration)
 
-    # ------------------------------------------------------------ feature creation
-    def _defaultZ(self):
-        return self.defaultZValue() if hasattr(self, "defaultZValue") else 0.0
-
-    def _defaultM(self):
-        return self.defaultMValue() if hasattr(self, "defaultMValue") else 0.0
-
+    # feature creation
     def _polygonal(self, geometry):
         """Keep only the polygonal part of a geometry: union/difference/makeValid may return a
         GeometryCollection (polygons + lines), which a polygon layer cannot store."""
         try:
             if geometry is None or geometry.isEmpty():
                 return geometry
-            if 'Polygon' in QgsWkbTypes.displayString(geometry.wkbType()):
+            if QgsWkbTypes.geometryType(geometry.wkbType()) == Qgis.GeometryType.Polygon:
                 return geometry
             parts = geometry.asGeometryCollection()
             if not parts:
                 return None
             merged = None
             for part in parts:
-                if 'Polygon' not in QgsWkbTypes.displayString(part.wkbType()):
+                if QgsWkbTypes.geometryType(part.wkbType()) != Qgis.GeometryType.Polygon:
                     continue
                 merged = part if merged is None else merged.combine(part)
             return merged
@@ -1207,7 +1162,7 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             geometry = self._polygonal(geometry)
             if geometry is None:
                 return None
-        parts = geometry.coerceToType(layer.wkbType(), self._defaultZ(), self._defaultM())
+        parts = geometry.coerceToType(layer.wkbType(), self.defaultZValue(), self.defaultMValue())
         if not parts:
             return None
         if len(parts) > 1:
@@ -1318,7 +1273,8 @@ class CurveSelectorTool(OperationsMixin, QgsMapToolCapture):
             return False
 
         method = self.methodName()
-        log("createFeature", method, geometry.asWkt(2))
+        QgsMessageLog.logMessage(f"createFeature {method} {geometry.asWkt(2)}", PLUGIN_NAME,
+                                 Qgis.MessageLevel.Info)
         if method == METHOD_ADD_RING:
             done = self._addRing(layer, geometry)
         elif method == METHOD_FILL_RING:

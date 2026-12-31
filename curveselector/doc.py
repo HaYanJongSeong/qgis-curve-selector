@@ -41,12 +41,7 @@ def doc_language():
     return "fr" if qgis_language() == "fr" else "en"
 
 
-def local_doc_path(lang=None):
-    path = os.path.join(_HELP_DIR, lang or doc_language(), "index.html")
-    return path if os.path.exists(path) else None
-
-
-def doc_url(lang=None):
-    """QUrl of the local documentation copy, or None if it is not installed."""
-    path = local_doc_path(lang or doc_language())
-    return QUrl.fromLocalFile(path) if path else None
+def doc_url():
+    """QUrl of the local documentation copy in the QGIS language, or None if it is not installed."""
+    path = os.path.join(_HELP_DIR, doc_language(), "index.html")
+    return QUrl.fromLocalFile(path) if os.path.exists(path) else None
