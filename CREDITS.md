@@ -3,7 +3,6 @@
 ## 원저작자 (Original author)
 
 - **Catmull-Digitize 1.1** — Copyright (C) 2026 **Sébastien Poudroux (Kheper 3D)**.
-- Contact: sebastien.poudroux@kheper3d.com
 - License: **GNU General Public License v2 or later** (GPL-2.0-or-later).
 
 ## 포크 (Fork)

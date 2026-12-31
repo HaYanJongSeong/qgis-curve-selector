@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4 — 2026-12-31
+
+### Changed
+
+- Plugin metadata author is now **Seong (HaYanJongSeong)**; the original Catmull-Digitize author (Sébastien Poudroux / Kheper 3D) is credited as the original source in the About tab, metadata description and CREDITS.md (contact e-mail removed from CREDITS).
+
 ## 1.1.3 — 2026-12-31
 
 ### Fixed
