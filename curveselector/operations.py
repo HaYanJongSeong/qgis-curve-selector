@@ -68,10 +68,22 @@ class OperationsMixin:
             xform = self._layerTransform(layer)
             if not xform.isShortCircuited():
                 raw = [xform.transform(point) for point in raw]
-            self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
         except Exception as exc:
             logError(f"_nodeTopologicalPoints failed: {exc}")
             return
+        self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
+
+    @staticmethod
+    def _editableSpatialLayers(exclude=None):
+        """Editable valid spatial vector layers of the project (optionally excluding one)."""
+        layers = []
+        for other in QgsProject.instance().mapLayers().values():
+            if other is exclude or not isinstance(other, QgsVectorLayer):
+                continue
+            if not other.isValid() or not other.isSpatial() or not other.isEditable():
+                continue
+            layers.append(other)
+        return layers
 
     def _topologicalPoints(self, geometry):
         """Mirror the native topological editing: add the vertices of the new geometry to the
@@ -79,11 +91,7 @@ class OperationsMixin:
         try:
             if geometry is None or geometry.isEmpty() or not QgsProject.instance().topologicalEditing():
                 return
-            for other in QgsProject.instance().mapLayers().values():
-                if not isinstance(other, QgsVectorLayer) or not other.isValid():
-                    continue
-                if not other.isSpatial() or not other.isEditable():
-                    continue
+            for other in self._editableSpatialLayers():
                 try:
                     other.addTopologicalPoints(geometry)
                 except Exception as exc:
@@ -101,12 +109,18 @@ class OperationsMixin:
         for feature in features:
             new_geometry = feature.geometry().difference(ring)
             if new_geometry.isEmpty():
-                layer.deleteFeature(feature.id())
-                deleted += 1
+                # A ring covering a feature entirely removes it. _fillRing deliberately keeps
+                # such features: its newly added fill polygon is the feature being created.
+                if layer.deleteFeature(feature.id()):
+                    deleted += 1
+                else:
+                    logError(f"_addRing: deleteFeature failed for feature {feature.id()}")
             else:
                 new_geometry = self._coerce(new_geometry, layer)
                 if new_geometry is not None:
                     layer.changeGeometry(feature.id(), new_geometry)
+                else:
+                    logError(f"_addRing: _coerce returned None for feature {feature.id()}")
         layer.endEditCommand()
         self._nodeTopologicalPoints(layer)
         if deleted:
@@ -129,10 +143,14 @@ class OperationsMixin:
             for feature in others:
                 new_geometry = feature.geometry().difference(cutter)
                 if new_geometry.isEmpty():
+                    # Deliberate asymmetry with _addRing: the fill ring only cuts features that
+                    # keep a remaining part; one entirely inside the new fill is left untouched.
                     continue
                 new_geometry = self._coerce(new_geometry, layer)
                 if new_geometry is not None:
                     layer.changeGeometry(feature.id(), new_geometry)
+                else:
+                    logError(f"_fillRing: _coerce returned None for feature {feature.id()}")
             layer.endEditCommand()
         return True
 
@@ -338,6 +356,37 @@ class OperationsMixin:
                                    "(or start/end on a line))."), level=Qgis.MessageLevel.Warning, duration=5)
         return False
 
+    def _splitFeatures(self, layer, curve, points, topological):
+        """Run the layer split, with the older two-argument signature fallback."""
+        try:
+            return layer.splitFeatures(curve, False, topological)
+        except (TypeError, ValueError):
+            return layer.splitFeatures(points, topological), []
+
+    def _addSplitTopologyPoints(self, layer, points):
+        """Add the split topology points to the layer and to every other editable spatial layer."""
+        others = self._editableSpatialLayers(exclude=layer)
+        for point in points:
+            layer.addTopologicalPoints(point)
+            for other in others:
+                try:
+                    other.addTopologicalPoints(point)
+                except Exception as exc:
+                    logError(f"_split: addTopologicalPoints failed on {other.id()}: {exc}")
+
+    def _warnSplitFailure(self, result):
+        reasons = {
+            Qgis.GeometryOperationResult.NothingHappened:
+                tr("선이 피처를 완전히 가로질러야 합니다 (The line must cross the features completely)."),
+            Qgis.GeometryOperationResult.InvalidBaseGeometry:
+                tr("형상이 잘못되었습니다. 분할하기 전에 고쳐 주세요 "
+                   "(A geometry is invalid. Please fix it before trying to split it)."),
+            Qgis.GeometryOperationResult.GeometryEngineError:
+                tr("지오메트리 엔진 오류 (Geometry engine error)."),
+        }
+        self._bar().pushMessage(tr("분할된 피처 없음 (No feature split)"), reasons.get(result, str(result)),
+                                level=Qgis.MessageLevel.Warning, duration=5)
+
     def _split(self, layer, line):
         points = self._lineOf(line)
         if len(points) < 2:
@@ -358,38 +407,23 @@ class OperationsMixin:
             return False
 
         layer.beginEditCommand(tr("CurveSelector : 분할 적용됨 (Split added)"))
-        topological = QgsProject.instance().topologicalEditing()
-        curve = QgsLineString([QgsPoint(p) for p in points])
+        result = None
+        ended = False
         try:
-            result, topology_points = layer.splitFeatures(curve, False, topological)
-        except (TypeError, ValueError):
-            result, topology_points = layer.splitFeatures(points, topological), []
-        if result == Qgis.GeometryOperationResult.Success and topological:
-            # add the new vertices to the neighbouring features (as the native split tool does),
-            # including features of the other editable spatial layers (cross-layer topology)
-            others = [other for other in QgsProject.instance().mapLayers().values()
-                      if other is not layer and isinstance(other, QgsVectorLayer) and other.isValid()
-                      and other.isSpatial() and other.isEditable()]
-            for point in topology_points:
-                layer.addTopologicalPoints(point)
-                for other in others:
-                    try:
-                        other.addTopologicalPoints(point)
-                    except Exception as exc:
-                        logError(f"_split: addTopologicalPoints failed on {other.id()}: {exc}")
+            topological = QgsProject.instance().topologicalEditing()
+            curve = QgsLineString([QgsPoint(p) for p in points])
+            result, topology_points = self._splitFeatures(layer, curve, points, topological)
+            if result == Qgis.GeometryOperationResult.Success:
+                if topological:
+                    # add the new vertices to the neighbouring features (as the native split
+                    # tool does), including features of the other editable spatial layers
+                    self._addSplitTopologyPoints(layer, topology_points)
+                layer.endEditCommand()
+                ended = True
+        finally:
+            if not ended:
+                layer.destroyEditCommand()
         if result == Qgis.GeometryOperationResult.Success:
-            layer.endEditCommand()
             return True
-        layer.destroyEditCommand()
-        reasons = {
-            Qgis.GeometryOperationResult.NothingHappened:
-                tr("선이 피처를 완전히 가로질러야 합니다 (The line must cross the features completely)."),
-            Qgis.GeometryOperationResult.InvalidBaseGeometry:
-                tr("형상이 잘못되었습니다. 분할하기 전에 고쳐 주세요 "
-                   "(A geometry is invalid. Please fix it before trying to split it)."),
-            Qgis.GeometryOperationResult.GeometryEngineError:
-                tr("지오메트리 엔진 오류 (Geometry engine error)."),
-        }
-        self._bar().pushMessage(tr("분할된 피처 없음 (No feature split)"), reasons.get(result, str(result)),
-                                level=Qgis.MessageLevel.Warning, duration=5)
+        self._warnSplitFailure(result)
         return False
