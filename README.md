@@ -75,6 +75,8 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 </tr>
 </table>
 
+> 참고: NURBS·Chaikin·B-spline은 제어점을 지나지 않는 근사(approximating) 곡선이라, 폴리곤 닫힘 미리보기의 닫힘 구간 시작점이 마지막 클릭 노드와 정확히 붙지 않을 수 있습니다(정상 동작).
+
 ## 기능
 
 - 곡선과 직선을 한 도형 안에서 섞어 그리고, 그리는 동안 미리보기 표시
@@ -114,7 +116,7 @@ CurveSelector는 QGIS에서 선과 폴리곤을 그릴 때 곡선과 직선을 �
 ## 개발
 
 ```bash
-python3 tests/test_curves.py        # 오프라인 테스트 37건 (QGIS 불필요)
+python3 tests/test_curves.py        # 오프라인 테스트 50건 (QGIS 불필요)
 python3 make_release.py --no-doc    # dist/CurveSelector-<버전>.zip
 ```
 
@@ -148,6 +150,8 @@ Pick the curve algorithm in the settings dialog (shortcut `P`):
 - **B-spline**: uniform cubic B-spline (approximating), end points clamped by duplicated control points
 - **Clothoid**: Euler spiral (curvature proportional to arc length), per-interval tangent directions with linear curvature interpolation, numerically integrated
 
+> Note: NURBS, Chaikin and B-spline are approximating algorithms (they do not pass through the clicked points), so the closing preview segment may not start exactly at the last clicked node; this is expected.
+
 ### Curve algorithm guide
 
 Animated GIF previews with Korean (English) descriptions and sources: see [곡선 알고리즘 해설](#곡선-알고리즘-해설) above. The same content is shown in the **?** help dialog. Full sources: [CREDITS.md](CREDITS.md).
@@ -168,7 +172,7 @@ Install the latest release ZIP (from [Releases](https://github.com/HaYanJongSeon
 Tests and packaging:
 
 ```bash
-python3 tests/test_curves.py        # 37 offline tests, no QGIS needed
+python3 tests/test_curves.py        # 50 offline tests, no QGIS needed
 python3 make_release.py --no-doc    # -> dist/CurveSelector-<version>.zip
 ```
 

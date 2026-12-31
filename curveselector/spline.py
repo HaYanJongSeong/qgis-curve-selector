@@ -1461,6 +1461,10 @@ def preview_parts(nodes, clicked_count, tension, samples, polygon=False, max_spa
     `nodes` are the clicked nodes plus the cursor node when it differs from the last click;
     `clicked_count` is the number of clicked nodes. For a polygon with at least 3 clicked
     nodes the closing preview segment of the closed curve is appended to the dotted part.
+
+    Known limitation: the approximating algorithms (nurbs, chaikin, bspline) do not pass
+    through the clicked points, so their closing segment does not start exactly at the
+    last node (same as their regular segments).
     """
     segs = segments(nodes, tension, samples, max_spacing=max_spacing, algorithm=algorithm)
     fixed = clicked_count - 1 if clicked_count >= 2 else 0
