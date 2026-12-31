@@ -8,16 +8,50 @@ import importlib.util
 import math
 import os
 import sys
+import types
 import unittest
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPLINE_PATH = os.path.join(os.path.dirname(HERE), "curveselector", "spline.py")
+OPERATIONS_PATH = os.path.join(os.path.dirname(HERE), "curveselector", "operations.py")
 
 spec = importlib.util.spec_from_file_location("curveselector_spline", SPLINE_PATH)
 spline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(spline)
+
+
+def load_operations():
+    """Load curveselector/operations.py without QGIS by stubbing import-time names."""
+    try:
+        from qgis.core import Qgis  # noqa: F401
+    except ImportError:
+        class _MessageLevel:
+            Warning = 0
+
+        class _Qgis:
+            MessageLevel = _MessageLevel
+
+        core = types.ModuleType("qgis.core")
+        core.Qgis = _Qgis
+        for name in ("QgsFeatureRequest", "QgsGeometry", "QgsLineString", "QgsMessageLog",
+                     "QgsPoint", "QgsPointXY", "QgsProject", "QgsVectorLayer"):
+            setattr(core, name, type(name, (), {}))
+        qtcore = types.ModuleType("qgis.PyQt.QtCore")
+        qtcore.QCoreApplication = type(
+            "QCoreApplication", (), {"translate": staticmethod(lambda context, text: text)})
+        sys.modules["qgis"] = types.ModuleType("qgis")
+        sys.modules["qgis.core"] = core
+        sys.modules["qgis.PyQt"] = types.ModuleType("qgis.PyQt")
+        sys.modules["qgis.PyQt.QtCore"] = qtcore
+    spec = importlib.util.spec_from_file_location("curveselector_operations", OPERATIONS_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+operations = load_operations()
 
 
 def polyline_area(points):
@@ -519,6 +553,130 @@ class TestPolygonClosedCapture(unittest.TestCase):
                 self.assertEqual(len(expected_closed), len(clicked))
                 self.assertEqual(temp_only, spline.join([[], expected_closed[-1]]))
                 self.assertTrue(np.all(np.isfinite(temp_only)))
+
+
+class TestReshapeTransferHelpers(unittest.TestCase):
+    """Pure helpers of the topological reshape area transfer (no QGIS needed)."""
+
+    class FakeGeometry:
+        def __init__(self, area=0.0, empty=True, difference_result=None):
+            self.area_value = area
+            self.empty = empty
+            self.difference_result = difference_result
+
+        def difference(self, other):
+            return self.difference_result if self.difference_result is not None else FakeGeometry()
+
+        def area(self):
+            return self.area_value
+
+        def isEmpty(self):
+            return self.empty
+
+    def test_reshape_area_changed(self):
+        self.assertFalse(operations.reshape_area_changed(10.0, 10.0))
+        self.assertFalse(operations.reshape_area_changed(10.0, 10.0 + 1e-10))
+        self.assertFalse(operations.reshape_area_changed(10.0, None))
+        self.assertTrue(operations.reshape_area_changed(10.0, 10.001))
+        self.assertTrue(operations.reshape_area_changed(10.0, 9.5))
+
+    def test_reshape_transfer_delta_give(self):
+        lost = self.FakeGeometry(area=4.0, empty=False)
+        old = self.FakeGeometry(difference_result=lost)
+        new = self.FakeGeometry()
+        delta, mode = operations.reshape_transfer_delta(old, new)
+        self.assertIs(delta, lost)
+        self.assertEqual(mode, "give")
+
+    def test_reshape_transfer_delta_take(self):
+        gained = self.FakeGeometry(area=2.5, empty=False)
+        old = self.FakeGeometry(difference_result=self.FakeGeometry(area=0.0, empty=True))
+        new = self.FakeGeometry(difference_result=gained)
+        delta, mode = operations.reshape_transfer_delta(old, new)
+        self.assertIs(delta, gained)
+        self.assertEqual(mode, "take")
+
+    def test_reshape_transfer_delta_none(self):
+        old = self.FakeGeometry(difference_result=self.FakeGeometry(area=0.0, empty=True))
+        new = self.FakeGeometry(difference_result=self.FakeGeometry(area=3.0, empty=False))
+        gained = self.FakeGeometry(area=0.0, empty=True)
+        new.difference_result = gained
+        self.assertEqual(operations.reshape_transfer_delta(old, new), (None, None))
+        # A difference geometry with positive area but reported empty is ignored too.
+        old.difference_result = self.FakeGeometry(area=5.0, empty=True)
+        gained.empty = False
+        gained.area_value = 0.0
+        self.assertEqual(operations.reshape_transfer_delta(old, new), (None, None))
+
+    def test_reshape_candidate_key_ranking(self):
+        key = operations.reshape_candidate_key
+        self.assertEqual(key(5.0, 2.0, 10.0, True), (1, (5.0, 2.0, 10.0)))
+        self.assertEqual(key(5.0, 2.0, 10.0, False), (0, (5.0, 2.0, 10.0)))
+        # Both-endpoint anchor wins over a larger overlap elsewhere.
+        self.assertGreater(key(1.0, 0.0, 1.0, True), key(100.0, 100.0, 1000.0, False))
+        # Within the same anchor class: overlap area, then shared boundary, then own area.
+        self.assertGreater(key(5.0, 0.0, 1.0, False), key(4.0, 100.0, 1000.0, False))
+        self.assertGreater(key(5.0, 2.0, 1.0, False), key(5.0, 1.0, 1000.0, False))
+        self.assertGreater(key(5.0, 2.0, 10.0, False), key(5.0, 2.0, 5.0, False))
+
+    def test_reshape_candidate_key_checks(self):
+        class FakeBox:
+            def __init__(self, hit):
+                self.hit = hit
+
+            def intersects(self, other):
+                return self.hit
+
+        class FakeIntersection:
+            def __init__(self, area, length=1.0, empty=False):
+                self.area_value = area
+                self.length_value = length
+                self.empty = empty
+
+            def area(self):
+                return self.area_value
+
+            def length(self):
+                return self.length_value
+
+            def isEmpty(self):
+                return self.empty
+
+        class FakePolygon:
+            def __init__(self, box_hit=True, crosses=True, inter=None, own_area=10.0):
+                self.box_hit = box_hit
+                self.crosses = crosses
+                self.inter = inter
+                self.own_area = own_area
+
+            def boundingBox(self):
+                return FakeBox(self.box_hit)
+
+            def intersects(self, delta):
+                return self.crosses
+
+            def intersection(self, delta):
+                return self.inter
+
+            def area(self):
+                return self.own_area
+
+        mixin = operations.OperationsMixin()
+        delta, box = object(), object()
+        # bbox miss, no intersection, empty intersection
+        self.assertIsNone(mixin._reshapeCandidateKey(FakePolygon(box_hit=False), delta, box, 5.0, "give", False))
+        self.assertIsNone(mixin._reshapeCandidateKey(FakePolygon(crosses=False), delta, box, 5.0, "give", False))
+        self.assertIsNone(mixin._reshapeCandidateKey(
+            FakePolygon(inter=FakeIntersection(1.0, empty=True)), delta, box, 5.0, "give", False))
+        # a covering polygon is ignored when giving, but kept when taking
+        cover = FakePolygon(inter=FakeIntersection(5.0))
+        self.assertIsNone(mixin._reshapeCandidateKey(cover, delta, box, 5.0, "give", False))
+        self.assertEqual(mixin._reshapeCandidateKey(cover, delta, box, 5.0, "take", True),
+                         (1, (5.0, 1.0, 10.0)))
+        # take mode does not require an intersection with the delta
+        partial = FakePolygon(crosses=False, inter=FakeIntersection(2.0, 3.0))
+        self.assertEqual(mixin._reshapeCandidateKey(partial, delta, box, 5.0, "take", False),
+                         (0, (2.0, 3.0, 10.0)))
 
 
 if __name__ == "__main__":

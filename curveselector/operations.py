@@ -27,6 +27,27 @@ def logError(message, level=Qgis.MessageLevel.Warning):
     QgsMessageLog.logMessage("CurveSelector: {}".format(message), PLUGIN_NAME, level)
 
 
+def reshape_area_changed(old_area, new_area):
+    """True when the reshape really changed a feature area (not only its vertices)."""
+    return new_area is not None and abs(old_area - new_area) > 1e-9
+
+
+def reshape_transfer_delta(old, new):
+    """(delta, mode) of a reshaped feature: ('give', lost area) or ('take', gained area)."""
+    lost = old.difference(new)
+    if not lost.isEmpty() and lost.area() > 0:
+        return lost, "give"
+    gained = new.difference(old)
+    if gained.isEmpty() or gained.area() <= 0:
+        return None, None
+    return gained, "take"
+
+
+def reshape_candidate_key(overlap_area, overlap_length, own_area, is_anchor):
+    """Ranking key of a transfer candidate: both-endpoint anchor first, then overlap, boundary, area."""
+    return (1 if is_anchor else 0, (overlap_area, overlap_length, own_area))
+
+
 class OperationsMixin:
     """Ring, reshape, split and topological editing operations of CurveSelectorTool."""
 
@@ -131,79 +152,85 @@ class OperationsMixin:
         Overlay/container polygons that merely cover the strip are ignored."""
         if layer.geometryType() != Qgis.GeometryType.Polygon or not before:
             return
-        anchor_ids = set()
-        if points is not None and len(points) >= 2:
-            try:
-                endpoint_sets = []
-                for pt in (points[0], points[-1]):
-                    pg = QgsGeometry.fromPointXY(QgsPointXY(pt))
-                    req = QgsFeatureRequest().setNoAttributes().setFilterRect(pg.boundingBox())
-                    ids = set()
-                    for cand in layer.getFeatures(req):
-                        if cand.hasGeometry() and cand.geometry().contains(pg):
-                            ids.add(cand.id())
-                    endpoint_sets.append(ids)
-                anchor_ids = endpoint_sets[0] & endpoint_sets[1]
-            except Exception as exc:
-                logError("_transferReshapedArea: anchor lookup failed: {}".format(exc))
-                anchor_ids = set()
-        changed = []
-        for fid, old in before.items():
-            new = after.get(fid)
-            if new is None:
-                continue
-            # only an area change means the reshape really modified this feature (reshapeGeometry can
-            # return Success for neighbours whose geometry stays practically the same)
-            if abs(old.area() - new.area()) > 1e-9:
-                changed.append(fid)
+        anchor_ids = self._reshapeAnchorIds(layer, points)
+        # only an area change means the reshape really modified this feature (reshapeGeometry can
+        # return Success for neighbours whose geometry stays practically the same)
+        changed = [fid for fid, old in before.items()
+                   if after.get(fid) is not None
+                   and reshape_area_changed(old.area(), after[fid].area())]
         if not changed:
             return
         for fid in changed:
-            old = before[fid]
-            new = after[fid]
-            lost = old.difference(new)
-            if not lost.isEmpty() and lost.area() > 0:
-                delta, mode = lost, 'give'
-            else:
-                gained = new.difference(old)
-                if gained.isEmpty() or gained.area() <= 0:
-                    continue
-                delta, mode = gained, 'take'
-            delta_box = delta.boundingBox()
-            delta_area = delta.area()
-            request = QgsFeatureRequest().setFilterRect(delta_box).setNoAttributes()
-            best = None
-            best_key = None
-            for neighbour in layer.getFeatures(request):
-                if neighbour.id() == fid:
-                    continue
-                if not neighbour.hasGeometry():
-                    continue
-                g = neighbour.geometry()
-                if not g.boundingBox().intersects(delta_box):
-                    continue
-                if mode == 'give' and not g.intersects(delta):
-                    continue
-                inter = g.intersection(delta)
-                if inter is None or inter.isEmpty():
-                    continue
-                if mode == 'give' and inter.area() >= delta_area * 0.999:
-                    # a polygon that simply covers the strip (e.g. a map-sheet index layer) is not a neighbour
-                    continue
-                score = (inter.area(), inter.length(), g.area())
-                key = (1 if neighbour.id() in anchor_ids else 0, score)
-                if best_key is None or key > best_key:
-                    best_key = key
-                    best = neighbour
-            if best is None or (best_key[1][0] <= 0 and best_key[1][1] <= 0):
+            delta, mode = reshape_transfer_delta(before[fid], after[fid])
+            if delta is None:
                 continue
-            nb = QgsGeometry(best.geometry())
-            result = nb.combine(delta) if mode == 'give' else nb.difference(delta)
-            if result.isEmpty():
+            best = self._reshapeTransferNeighbour(layer, fid, delta, mode, anchor_ids)
+            if best is not None:
+                self._applyReshapeTransfer(layer, best, delta, mode)
+
+    def _reshapeAnchorIds(self, layer, points):
+        """Feature ids of the polygons containing both ends of the reshape line."""
+        anchor_ids = set()
+        if points is None or len(points) < 2:
+            return anchor_ids
+        try:
+            endpoint_sets = []
+            for pt in (points[0], points[-1]):
+                pg = QgsGeometry.fromPointXY(QgsPointXY(pt))
+                req = QgsFeatureRequest().setNoAttributes().setFilterRect(pg.boundingBox())
+                ids = set()
+                for cand in layer.getFeatures(req):
+                    if cand.hasGeometry() and cand.geometry().contains(pg):
+                        ids.add(cand.id())
+                endpoint_sets.append(ids)
+            anchor_ids = endpoint_sets[0] & endpoint_sets[1]
+        except Exception as exc:
+            logError("_transferReshapedArea: anchor lookup failed: {}".format(exc))
+            anchor_ids = set()
+        return anchor_ids
+
+    def _reshapeTransferNeighbour(self, layer, fid, delta, mode, anchor_ids):
+        """Adjacent polygon that should receive (give) or give back (take) the reshaped delta."""
+        delta_box = delta.boundingBox()
+        delta_area = delta.area()
+        request = QgsFeatureRequest().setFilterRect(delta_box).setNoAttributes()
+        best = None
+        best_key = None
+        for neighbour in layer.getFeatures(request):
+            if neighbour.id() == fid or not neighbour.hasGeometry():
                 continue
-            result = self._coerce(result, layer)
-            if result is not None:
-                layer.changeGeometry(best.id(), result)
+            key = self._reshapeCandidateKey(neighbour.geometry(), delta, delta_box, delta_area,
+                                            mode, neighbour.id() in anchor_ids)
+            if key is not None and (best_key is None or key > best_key):
+                best_key = key
+                best = neighbour
+        if best is None or (best_key[1][0] <= 0 and best_key[1][1] <= 0):
+            return None
+        return best
+
+    def _reshapeCandidateKey(self, geometry, delta, delta_box, delta_area, mode, is_anchor):
+        """Candidate key of one neighbour, or None when it cannot receive the delta."""
+        if not geometry.boundingBox().intersects(delta_box):
+            return None
+        if mode == 'give' and not geometry.intersects(delta):
+            return None
+        inter = geometry.intersection(delta)
+        if inter is None or inter.isEmpty():
+            return None
+        if mode == 'give' and inter.area() >= delta_area * 0.999:
+            # a polygon that simply covers the strip (e.g. a map-sheet index layer) is not a neighbour
+            return None
+        return reshape_candidate_key(inter.area(), inter.length(), geometry.area(), is_anchor)
+
+    def _applyReshapeTransfer(self, layer, best, delta, mode):
+        """Give the delta to the neighbour polygon or take it back from it."""
+        nb = QgsGeometry(best.geometry())
+        result = nb.combine(delta) if mode == 'give' else nb.difference(delta)
+        if result.isEmpty():
+            return
+        result = self._coerce(result, layer)
+        if result is not None:
+            layer.changeGeometry(best.id(), result)
 
     def _lineEndsInside(self, polygon, points):
         """True when the reshape line starts and ends inside the polygon (QGIS reshape rejects these)."""
