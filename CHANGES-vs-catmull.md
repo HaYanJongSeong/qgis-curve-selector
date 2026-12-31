@@ -137,5 +137,5 @@ de Boor sampling.
 - NURBS ignores the tension (α) spin box.
 - `metadata.txt` homepage/repository/tracker still point to upstream Seboon/catmull-digitize for
   attribution; update them if a dedicated CurveSelector repository is created.
-- Not deployed to Seong-work QGIS (local file work only, per task constraints); the original
+- Not deployed to the Windows QGIS (local file work only, per task constraints); the original
   `catmull-digitize` directory was only read and copied, never modified.

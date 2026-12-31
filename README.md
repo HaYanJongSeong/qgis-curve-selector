@@ -120,7 +120,7 @@ python3 tests/test_curves.py        # 오프라인 테스트 50건 (QGIS 불필�
 python3 make_release.py --no-doc    # dist/CurveSelector-<버전>.zip
 ```
 
-QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)에서 기하 로직을 시험했고, Windows 성워크의 QGIS 4.5 개발판에서 실사용 검증했습니다. QGIS 3.30~3.x와 macOS는 시험하지 않았습니다.
+QGIS 4.5.0-Master / Qt 6.8.2(Debian 컨테이너, `QT_QPA_PLATFORM=offscreen`)에서 기하 로직을 시험했고, Windows의 QGIS 4.5 개발판에서 실사용 검증했습니다. QGIS 3.30~3.x와 macOS는 시험하지 않았습니다.
 
 ## 라이선스
 
