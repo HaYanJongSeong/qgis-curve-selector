@@ -53,6 +53,251 @@ def load_operations():
 operations = load_operations()
 
 
+class _StubModules:
+    """Temporarily install modules in sys.modules."""
+
+    def __init__(self, modules):
+        self.modules = modules
+        self.saved = {}
+
+    def __enter__(self):
+        for name, module in self.modules.items():
+            self.saved[name] = sys.modules.get(name)
+            sys.modules[name] = module
+        return self
+
+    def __exit__(self, *exc):
+        for name, old in self.saved.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
+
+
+def _module(name, **attrs):
+    module = types.ModuleType(name)
+    module.__path__ = []
+    for key, value in attrs.items():
+        setattr(module, key, value)
+    return module
+
+
+def _load_python_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop(name, None)
+    return module
+
+
+PLUGIN_DIR = os.path.join(os.path.dirname(HERE), "curveselector")
+SETTINGS_PATH = os.path.join(PLUGIN_DIR, "settings.py")
+HELP_DIALOG_PATH = os.path.join(PLUGIN_DIR, "curveselector_help_dialog.py")
+TOOL_PATH = os.path.join(PLUGIN_DIR, "curveselector.py")
+
+
+def load_settings_module():
+    """Load curveselector/settings.py with minimal QGIS Qt stubs."""
+    class FakeQColor:
+        def __init__(self, *args):
+            self.args = args
+
+    class FakeColorButton:
+        pass
+
+    class FakeSettings:
+        def value(self, key, default=None, type=None):
+            return default
+
+        def setValue(self, key, value):
+            pass
+
+    core = _module("qgis.core", QgsSettings=FakeSettings)
+    gui = _module("qgis.gui", QgsColorButton=FakeColorButton)
+    qtgui = _module("qgis.PyQt.QtGui", QColor=FakeQColor)
+    pyqt = _module("qgis.PyQt", QtGui=qtgui)
+    qgis_mod = _module("qgis", core=core, gui=gui, PyQt=pyqt)
+    pkg = _module("cs_settings_pkg", spline=spline)
+    pkg.__path__ = [PLUGIN_DIR]
+    modules = {
+        "qgis": qgis_mod, "qgis.core": core, "qgis.gui": gui,
+        "qgis.PyQt": pyqt, "qgis.PyQt.QtGui": qtgui,
+        "cs_settings_pkg": pkg, "cs_settings_pkg.spline": spline,
+    }
+    with _StubModules(modules):
+        return _load_python_module("cs_settings_pkg.settings", SETTINGS_PATH)
+
+
+def load_help_dialog_module():
+    """Load curveselector/curveselector_help_dialog.py with minimal Qt stubs."""
+    class Dummy:
+        def __init__(self, *args, **kwargs):
+            pass
+
+    qtcore = _module("qgis.PyQt.QtCore", QCoreApplication=Dummy, Qt=Dummy())
+    qtgui = _module("qgis.PyQt.QtGui", QMovie=Dummy)
+    widgets = _module(
+        "qgis.PyQt.QtWidgets",
+        QDialog=Dummy, QFrame=Dummy, QHBoxLayout=Dummy, QLabel=Dummy,
+        QPushButton=Dummy, QScrollArea=Dummy, QSizePolicy=Dummy,
+        QVBoxLayout=Dummy, QWidget=Dummy)
+    pyqt = _module("qgis.PyQt", QtCore=qtcore, QtGui=qtgui, QtWidgets=widgets)
+    qgis_mod = _module("qgis", PyQt=pyqt)
+    modules = {
+        "qgis": qgis_mod, "qgis.PyQt": pyqt, "qgis.PyQt.QtCore": qtcore,
+        "qgis.PyQt.QtGui": qtgui, "qgis.PyQt.QtWidgets": widgets,
+    }
+    with _StubModules(modules):
+        return _load_python_module("cs_help_dialog_test", HELP_DIALOG_PATH)
+
+
+def load_curveselector_module():
+    """Load curveselector/curveselector.py (map tool) with QGIS/Qt stubs."""
+    class AnyEnum:
+        def __getattr__(self, name):
+            return 0
+
+    class RecursiveAny:
+        def __getattr__(self, name):
+            return RecursiveAny()
+
+    class Qt:
+        Key = AnyEnum()
+        KeyboardModifier = AnyEnum()
+        Modifier = AnyEnum()
+        ShortcutContext = AnyEnum()
+
+    class FakeGeometry:
+        last_polyline = None
+
+        def __init__(self, points=None):
+            self.points = points
+            if points is not None:
+                FakeGeometry.last_polyline = points
+
+        @classmethod
+        def fromPolylineXY(cls, points):
+            return cls(list(points))
+
+    class FakePointXY:
+        def __init__(self, x, y=None):
+            self.x = float(x)
+            self.y = float(y if y is not None else 0.0)
+
+        def __eq__(self, other):
+            return isinstance(other, FakePointXY) and (self.x, self.y) == (other.x, other.y)
+
+    class FakeSettings:
+        def value(self, key, default=None, type=None):
+            return default
+
+        def setValue(self, key, value):
+            pass
+
+    class FakeMessageLog:
+        @staticmethod
+        def logMessage(*args):
+            pass
+
+    class FakeMapToolCapture:
+        pass
+
+    class FakeFeatureRequest:
+        pass
+
+    class FakeLayerOptions:
+        pass
+
+    class FakeVectorLayer:
+        LayerOptions = FakeLayerOptions
+
+    class FakeApp:
+        class Cursor:
+            CapturePoint = 0
+
+        @staticmethod
+        def getThemeCursor(cursor):
+            return None
+
+    class FakeSip:
+        @staticmethod
+        def isdeleted(obj):
+            return False
+
+    class Dummy:
+        def __init__(self, *args, **kwargs):
+            pass
+
+    core = _module(
+        "qgis.core", Qgis=RecursiveAny(), QgsApplication=FakeApp,
+        QgsCoordinateTransform=Dummy, QgsCsException=Exception, QgsFeature=Dummy,
+        QgsFeatureRequest=FakeFeatureRequest, QgsGeometry=FakeGeometry,
+        QgsMessageLog=FakeMessageLog, QgsPointLocator=Dummy, QgsPointXY=FakePointXY,
+        QgsProject=Dummy, QgsSettings=FakeSettings, QgsTracer=Dummy,
+        QgsVectorLayer=FakeVectorLayer, QgsVectorLayerUtils=Dummy, QgsWkbTypes=Dummy)
+    gui = _module(
+        "qgis.gui", QgsGui=Dummy, QgsMapCanvasTracer=Dummy,
+        QgsMapToolCapture=FakeMapToolCapture, QgsRubberBand=Dummy,
+        QgsSnapIndicator=Dummy, QgsVertexMarker=Dummy)
+    qtcore = _module("qgis.PyQt.QtCore", Qt=Qt())
+    qtgui = _module("qgis.PyQt.QtGui", QColor=Dummy, QCursor=Dummy,
+                    QDesktopServices=Dummy, QIcon=Dummy)
+    qtwidgets = _module(
+        "qgis.PyQt.QtWidgets", QAction=Dummy, QActionGroup=Dummy, QComboBox=Dummy,
+        QLabel=Dummy, QMenu=Dummy, QToolButton=Dummy, QWidgetAction=Dummy)
+    sip = _module("qgis.PyQt.sip", isdeleted=FakeSip.isdeleted)
+    pyqt = _module("qgis.PyQt", QtCore=qtcore, QtGui=qtgui, QtWidgets=qtwidgets, sip=sip)
+    qgis_mod = _module("qgis", core=core, gui=gui, PyQt=pyqt)
+
+    def widget_value(widget):
+        return widget.color() if hasattr(widget, "color") else widget.value()
+
+    settings_stub = _module(
+        "cs_tool_pkg.settings", ALGORITHMS=[], SETTINGS=[
+            ("curveselector/nodes", "NodeSpinBox", int, 10),
+            ("curveselector/lineWidth", "LineWidthSpinBox", int, 1),
+            ("curveselector/curveTension", "TightnessSpinBox", float, 0.5),
+            ("curveselector/pointSpacing", "SpacingSpinBox", float, 10.0),
+            ("curveselector/vertexSpacing", "VertexSpacingSpinBox", float, 0.0),
+            ("curveselector/fillColor", "FillColorButton", Dummy, None),
+            ("curveselector/lineColor", "LineColorButton", Dummy, None),
+        ],
+        loadAlgorithm=lambda: "catmull-rom", saveAlgorithm=lambda value: None,
+        widgetValue=widget_value)
+    operations_stub = _module(
+        "cs_tool_pkg.operations", PLUGIN_NAME="CurveSelector",
+        OperationsMixin=type("OperationsMixin", (), {}),
+        logError=lambda message, level=None: None,
+        tr=lambda message: message)
+    doc_stub = _module("cs_tool_pkg.doc", doc_url=lambda: None, qgis_language=lambda: "en")
+    shortcut_stub = _module(
+        "cs_tool_pkg.shortcut_utils", modifier_text=lambda value: "Ctrl+",
+        native=lambda value: "Backspace", enum_value=lambda value: 0)
+    help_stub = _module(
+        "cs_tool_pkg.curveselector_help_dialog",
+        CurveAlgorithmHelpDialog=type("CurveAlgorithmHelpDialog", (), {}))
+    settings_dialog_stub = _module(
+        "cs_tool_pkg.curveselector_settings_dialog",
+        CurveSelectorSettingsDialog=type("CurveSelectorSettingsDialog", (), {}))
+    pkg = _module("cs_tool_pkg", spline=spline)
+    pkg.__path__ = [PLUGIN_DIR]
+    modules = {
+        "qgis": qgis_mod, "qgis.core": core, "qgis.gui": gui,
+        "qgis.PyQt": pyqt, "qgis.PyQt.QtCore": qtcore, "qgis.PyQt.QtGui": qtgui,
+        "qgis.PyQt.QtWidgets": qtwidgets, "qgis.PyQt.sip": sip,
+        "cs_tool_pkg": pkg, "cs_tool_pkg.spline": spline,
+        "cs_tool_pkg.settings": settings_stub, "cs_tool_pkg.operations": operations_stub,
+        "cs_tool_pkg.doc": doc_stub, "cs_tool_pkg.shortcut_utils": shortcut_stub,
+        "cs_tool_pkg.curveselector_help_dialog": help_stub,
+        "cs_tool_pkg.curveselector_settings_dialog": settings_dialog_stub,
+    }
+    with _StubModules(modules):
+        return _load_python_module("cs_tool_pkg.curveselector", TOOL_PATH)
+
+
 def polyline_area(points):
     """Absolute area enclosed by a closed list of (x, y) points."""
     area = 0.0
@@ -685,6 +930,362 @@ class TestReshapeTransferHelpers(unittest.TestCase):
         partial = FakePolygon(crosses=False, inter=FakeIntersection(2.0, 3.0))
         self.assertEqual(mixin._reshapeCandidateKey(partial, delta, box, 5.0, "take", False),
                          (0, (2.0, 3.0, 10.0)))
+
+
+class TestAlgorithmRegistry(unittest.TestCase):
+    """Algorithm keys stay aligned between the engine, UI settings and help."""
+
+    def test_algorithm_lists_match_single_source(self):
+        settings_module = load_settings_module()
+        help_module = load_help_dialog_module()
+        self.assertEqual([key for key, _ in settings_module.ALGORITHMS], list(spline.ALGORITHMS))
+        self.assertEqual(settings_module.DEFAULT_ALGORITHM, spline.DEFAULT_ALGORITHM)
+        self.assertTrue(all(label for _, label in settings_module.ALGORITHMS))
+        self.assertEqual([row[0] for row in help_module.ALGORITHM_HELP], list(spline.ALGORITHMS))
+        animations = os.path.join(PLUGIN_DIR, "animations")
+        gifs = sorted(name[:-4] for name in os.listdir(animations) if name.endswith(".gif"))
+        self.assertEqual(gifs, sorted(spline.ALGORITHMS))
+
+
+class TestToolWiring(unittest.TestCase):
+    """CurveSelectorTool wiring with QGIS/Qt stubs: closed capture and self-snap geometry."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.module = load_curveselector_module()
+
+    def _tool(self):
+        tool = object.__new__(self.module.CurveSelectorTool)
+        tool.nodes = [spline.Node(0, 0), spline.Node(10, 0), spline.Node(10, 10),
+                      spline.Node(0, 10)]
+        tool.closing = False
+        tool.settingsDialog = None
+        return tool
+
+    def test_polygon_solid_points_uses_closed_segments(self):
+        calls = []
+        original = self.module.segments
+
+        def fake_segments(nodes, tension, samples, closed=False, max_spacing=None, algorithm=None):
+            calls.append(closed)
+            return [np.array([[0.0, 0.0], [1.0, 1.0]])]
+
+        self.module.segments = fake_segments
+        try:
+            tool = self._tool()
+            tool.isPolygonCapture = lambda: True
+            tool._solidPoints()
+            tool.isPolygonCapture = lambda: False
+            tool._solidPoints()
+        finally:
+            self.module.segments = original
+        self.assertEqual(calls, [True, False])
+
+    def test_points_along_passes_closed_flag(self):
+        calls = []
+        original = self.module.sample_along
+
+        def fake_sample_along(points, spacing, closed=False):
+            calls.append(closed)
+            return []
+
+        self.module.sample_along = fake_sample_along
+        try:
+            tool = self._tool()
+            tool._solidPoints = lambda: [(0.0, 0.0), (1.0, 0.0)]
+            tool.isPolygonCapture = lambda: True
+            tool._pointsAlong()
+            tool.closing = True
+            tool.isPolygonCapture = lambda: False
+            tool._pointsAlong()
+            tool.closing = False
+            tool._pointsAlong()
+        finally:
+            self.module.sample_along = original
+        self.assertEqual(calls, [True, True, False])
+
+    def test_update_extra_snap_layer_does_not_duplicate_closing_point(self):
+        class FakeConfig:
+            def selfSnapping(self):
+                return True
+
+        class FakeSnapper:
+            def config(self):
+                return FakeConfig()
+
+        class FakeMapSettings:
+            def destinationCrs(self):
+                return "EPSG:4326"
+
+        class FakeCanvas:
+            def mapSettings(self):
+                return FakeMapSettings()
+
+        class FakeExtraLayer:
+            def __init__(self):
+                self.geometry = None
+                self.crs = None
+
+            def setCrs(self, crs):
+                self.crs = crs
+
+            def changeGeometry(self, fid, geom):
+                self.geometry = geom
+
+        tool = self._tool()
+        tool.snapper = FakeSnapper()
+        tool.canvas = FakeCanvas()
+        tool.extraSnapLayer = FakeExtraLayer()
+        tool.mExtraSnapFeatureId = 7
+        tool.isPolygonCapture = lambda: True
+        closed_points = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (0.0, 0.0)]
+        tool._solidPoints = lambda: closed_points
+        tool.updateExtraSnapLayer()
+        points = tool.extraSnapLayer.geometry.points
+        self.assertEqual(len(points), len(closed_points))
+        self.assertEqual((points[0].x, points[0].y), (points[-1].x, points[-1].y))
+
+        tool._solidPoints = lambda: closed_points[:-1]
+        tool.updateExtraSnapLayer()
+        points = tool.extraSnapLayer.geometry.points
+        self.assertEqual(len(points), len(closed_points))
+        self.assertEqual((points[0].x, points[0].y), (points[-1].x, points[-1].y))
+
+
+class TestSplitAndReshapeOperations(unittest.TestCase):
+    """Failure paths of the destructive operations always clean up their edit command."""
+
+    class FakeResult:
+        Success = "Success"
+        NothingHappened = "NothingHappened"
+        InvalidBaseGeometry = "InvalidBaseGeometry"
+        GeometryEngineError = "GeometryEngineError"
+
+    class FakeMessageLevel:
+        Warning = 0
+        Info = 1
+
+    class FakeLine:
+        def __init__(self, points):
+            self.points = points
+
+        def isMultipart(self):
+            return False
+
+        def asPolyline(self):
+            return self.points
+
+    class FakeFeature:
+        def __init__(self, fid, geometry):
+            self._id = fid
+            self._geometry = geometry
+
+        def id(self):
+            return self._id
+
+        def geometry(self):
+            return self._geometry
+
+    class FakePoint:
+        def __init__(self, point):
+            self.point = point
+
+    class FakePointXY:
+        def __init__(self, point):
+            self.point = point
+
+    class FakeLineString:
+        def __init__(self, points):
+            self.points = points
+
+    class FakeQgs:
+        pass
+
+    class FakeBar:
+        def __init__(self):
+            self.messages = []
+
+        def pushMessage(self, *args, **kwargs):
+            self.messages.append((args, kwargs))
+
+    def setUp(self):
+        self.saved = {}
+        self.FakeQgs.GeometryOperationResult = self.FakeResult
+        self.FakeQgs.MessageLevel = self.FakeMessageLevel
+        self.FakeQgs.GeometryType = types.SimpleNamespace(Polygon="Polygon", Line="Line")
+
+        class FakeProject:
+            @staticmethod
+            def instance():
+                return FakeProject()
+
+            def topologicalEditing(self):
+                return False
+
+        for name, value in (
+                ("QgsPoint", self.FakePoint), ("QgsPointXY", self.FakePointXY),
+                ("QgsLineString", self.FakeLineString), ("QgsProject", FakeProject),
+                ("Qgis", self.FakeQgs)):
+            self.saved[name] = getattr(operations, name)
+            setattr(operations, name, value)
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(operations, name, value)
+
+    def _split_tool(self, feature):
+        class Tool(operations.OperationsMixin):
+            def __init__(self):
+                self.features = [feature]
+                self.bar = TestSplitAndReshapeOperations.FakeBar()
+
+            def _candidates(self, layer, line):
+                return self.features
+
+            def _noFeatureMessage(self, *args):
+                pass
+
+            def _bar(self):
+                return self.bar
+
+        return Tool()
+
+    class SplitLayer:
+        def __init__(self, result=None, raise_exc=False):
+            self.result = result
+            self.raise_exc = raise_exc
+            self.begin_count = 0
+            self.end_count = 0
+            self.destroy_count = 0
+
+        def beginEditCommand(self, text):
+            self.begin_count += 1
+
+        def endEditCommand(self):
+            self.end_count += 1
+
+        def destroyEditCommand(self):
+            self.destroy_count += 1
+
+        def splitFeatures(self, *args):
+            if self.raise_exc:
+                raise RuntimeError("split failed")
+            return self.result
+
+        def crs(self):
+            return None
+
+    def test_split_exception_destroys_edit_command(self):
+        class ValidGeometry:
+            def isGeosValid(self):
+                return True
+
+        tool = self._split_tool(self.FakeFeature(1, ValidGeometry()))
+        layer = self.SplitLayer(raise_exc=True)
+        with self.assertRaises(RuntimeError):
+            tool._split(layer, self.FakeLine([(0, 0), (1, 1)]))
+        self.assertEqual(layer.begin_count, 1)
+        self.assertEqual(layer.destroy_count, 1)
+        self.assertEqual(layer.end_count, 0)
+
+    def test_split_failure_destroys_edit_command_and_warns(self):
+        class ValidGeometry:
+            def isGeosValid(self):
+                return True
+
+        tool = self._split_tool(self.FakeFeature(1, ValidGeometry()))
+        layer = self.SplitLayer(result=(self.FakeResult.NothingHappened, []))
+        self.assertFalse(tool._split(layer, self.FakeLine([(0, 0), (1, 1)])))
+        self.assertEqual(layer.begin_count, 1)
+        self.assertEqual(layer.destroy_count, 1)
+        self.assertEqual(layer.end_count, 0)
+        self.assertTrue(tool.bar.messages)
+
+    def test_split_success_ends_edit_command(self):
+        class ValidGeometry:
+            def isGeosValid(self):
+                return True
+
+        tool = self._split_tool(self.FakeFeature(1, ValidGeometry()))
+        layer = self.SplitLayer(result=(self.FakeResult.Success, []))
+        self.assertTrue(tool._split(layer, self.FakeLine([(0, 0), (1, 1)])))
+        self.assertEqual(layer.begin_count, 1)
+        self.assertEqual(layer.end_count, 1)
+        self.assertEqual(layer.destroy_count, 0)
+
+    def _reshape_tool(self, feature):
+        class Tool(operations.OperationsMixin):
+            def __init__(self):
+                self.feature = feature
+                self.bar = TestSplitAndReshapeOperations.FakeBar()
+
+            def _candidates(self, layer, line):
+                return [self.feature]
+
+            def _coerce(self, geometry, layer):
+                return geometry
+
+            def _bar(self):
+                return self.bar
+
+        return Tool()
+
+    class ReshapeGeometry:
+        def __init__(self, result):
+            self.result = result
+
+        def reshapeGeometry(self, line):
+            return self.result
+
+    class ReshapeLayer:
+        def __init__(self):
+            self.begin_count = 0
+            self.end_count = 0
+            self.destroy_count = 0
+
+        def geometryType(self):
+            return "Line"
+
+        def beginEditCommand(self, text):
+            self.begin_count += 1
+
+        def endEditCommand(self):
+            self.end_count += 1
+
+        def destroyEditCommand(self):
+            self.destroy_count += 1
+
+        def changeGeometry(self, fid, geometry):
+            return True
+
+    def test_reshape_failure_destroys_edit_command(self):
+        saved = operations.QgsGeometry
+        operations.QgsGeometry = lambda geometry=None: geometry
+        try:
+            feature = self.FakeFeature(1, self.ReshapeGeometry(self.FakeResult.NothingHappened))
+            tool = self._reshape_tool(feature)
+            layer = self.ReshapeLayer()
+            self.assertFalse(tool._reshape(layer, self.FakeLine([(0, 0), (1, 1)])))
+            self.assertEqual(layer.begin_count, 1)
+            self.assertEqual(layer.destroy_count, 1)
+            self.assertEqual(layer.end_count, 0)
+            self.assertTrue(tool.bar.messages)
+        finally:
+            operations.QgsGeometry = saved
+
+    def test_reshape_success_ends_edit_command(self):
+        saved = operations.QgsGeometry
+        operations.QgsGeometry = lambda geometry=None: geometry
+        try:
+            feature = self.FakeFeature(1, self.ReshapeGeometry(self.FakeResult.Success))
+            tool = self._reshape_tool(feature)
+            layer = self.ReshapeLayer()
+            self.assertTrue(tool._reshape(layer, self.FakeLine([(0, 0), (1, 1)])))
+            self.assertEqual(layer.begin_count, 1)
+            self.assertEqual(layer.end_count, 1)
+            self.assertEqual(layer.destroy_count, 0)
+        finally:
+            operations.QgsGeometry = saved
 
 
 if __name__ == "__main__":
