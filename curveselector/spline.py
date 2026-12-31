@@ -73,33 +73,44 @@ ALGORITHMS = (
 DEFAULT_ALGORITHM = ALGORITHM_CATMULL_ROM
 
 
+# Accepted aliases (already normalized: lowercase, underscores replaced by hyphens)
+_ALGORITHM_ALIASES = {
+    "catmullrom": ALGORITHM_CATMULL_ROM,
+    "catmull": ALGORITHM_CATMULL_ROM,
+    "catmull-rom-spline": ALGORITHM_CATMULL_ROM,
+    "bézier": ALGORITHM_BEZIER,
+    "cubic-bezier": ALGORITHM_BEZIER,
+    "nurbs-curve": ALGORITHM_NURBS,
+    "akima-spline": ALGORITHM_AKIMA,
+    "arc-3": ALGORITHM_ARC3,
+    "3-point-arc": ALGORITHM_ARC3,
+    "3-point-circle": ALGORITHM_ARC3,
+    "3point-arc": ALGORITHM_ARC3,
+    "chaikin-corner-cutting": ALGORITHM_CHAIKIN,
+    "kochanek-bartels": ALGORITHM_TCB,
+    "cardinal": ALGORITHM_TCB,
+    "monotone": ALGORITHM_PCHIP,
+    "monotone-cubic": ALGORITHM_PCHIP,
+    "fritsch-carlson": ALGORITHM_PCHIP,
+    "natural-cubic": ALGORITHM_NATURAL,
+    "natural-cubic-spline": ALGORITHM_NATURAL,
+    "b-spline": ALGORITHM_BSPLINE,
+    "uniform-bspline": ALGORITHM_BSPLINE,
+    "uniform-b-spline": ALGORITHM_BSPLINE,
+    "euler-spiral": ALGORITHM_CLOTHOID,
+    "euler": ALGORITHM_CLOTHOID,
+}
+
+
 def normalize_algorithm(algorithm):
     """Return one of ALGORITHMS (tolerant to aliases and None)."""
-    value = algorithm or DEFAULT_ALGORITHM
-    value = str(value).strip().lower().replace("_", "-")
-    if value in ("catmull-rom", "catmullrom", "catmull", "catmull-rom-spline"):
-        return ALGORITHM_CATMULL_ROM
-    if value in ("bezier", "bézier", "cubic-bezier"):
-        return ALGORITHM_BEZIER
-    if value in ("nurbs", "nurbs-curve"):
-        return ALGORITHM_NURBS
-    if value in ("akima", "akima-spline"):
-        return ALGORITHM_AKIMA
-    if value in ("arc3", "arc-3", "3-point-arc", "3-point-circle", "3point-arc"):
-        return ALGORITHM_ARC3
-    if value in ("chaikin", "chaikin-corner-cutting"):
-        return ALGORITHM_CHAIKIN
-    if value in ("tcb", "kochanek-bartels", "cardinal"):
-        return ALGORITHM_TCB
-    if value in ("pchip", "monotone", "monotone-cubic", "fritsch-carlson"):
-        return ALGORITHM_PCHIP
-    if value in ("natural", "natural-cubic", "natural-cubic-spline"):
-        return ALGORITHM_NATURAL
-    if value in ("bspline", "b-spline", "uniform-bspline", "uniform-b-spline"):
-        return ALGORITHM_BSPLINE
-    if value in ("clothoid", "euler-spiral", "euler"):
-        return ALGORITHM_CLOTHOID
-    raise ValueError("Unknown curve algorithm: {!r}".format(algorithm))
+    value = str(algorithm or DEFAULT_ALGORITHM).strip().lower().replace("_", "-")
+    if value in ALGORITHMS:
+        return value
+    try:
+        return _ALGORITHM_ALIASES[value]
+    except KeyError:
+        raise ValueError("Unknown curve algorithm: {!r}".format(algorithm)) from None
 
 
 def _resolve_algorithm(algorithm):

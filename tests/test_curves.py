@@ -100,6 +100,15 @@ class TestCommonContract(unittest.TestCase):
         for sa, sb in zip(fallback, catmull):
             np.testing.assert_allclose(sa, sb)
 
+    def test_normalize_algorithm_all_aliases(self):
+        for alg in spline.ALGORITHMS:
+            self.assertEqual(spline.normalize_algorithm(alg), alg)
+            self.assertEqual(spline.normalize_algorithm(alg.upper()), alg)
+        for alias, canonical in spline._ALGORITHM_ALIASES.items():
+            self.assertIn(canonical, spline.ALGORITHMS)
+            self.assertEqual(spline.normalize_algorithm(alias), canonical)
+        self.assertEqual(spline.normalize_algorithm("natural_cubic"), "natural")
+
     def test_default_matches_catmull_rom(self):
         for closed in (False, True):
             a = spline.interpolate_run(self.PTS, 0.5, 12, closed=closed)
