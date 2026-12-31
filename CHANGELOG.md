@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.3 — 2026-12-31
+
+### Fixed
+
+- Polygon capture (Fill Ring / Add Ring): the closing segment (last node → first node) is now drawn as a **curve** (closed spline), and the dotted preview shows the curved closing segment too.
+- `_split` exception path no longer leaves an open edit command on the layer.
+
+### Changed
+
+- About tab: e-mail link removed; credits now read "Seong (HaYanJongSeong) — CurveSelector (fork of Catmull-Digitize)" with original Catmull-Digitize attribution; website link points to the project GitHub repository; copyright label uses the theme text colour (readable in dark themes).
+- User guide (Sphinx documentation, en/fr) is now built and included in the package — the "user guide" link in About works.
+- Code review cleanups: feature operations moved to `operations.py` (Mixin), smaller helpers for reshape/split/relaxSizes/pchip endpoints, algorithm list single source, dead code and AI-slop comments removed, explicit `QgsMessageLog` error logging, ruff quality gate added (0 findings).
+- Tests: 59 unit tests (added tool wiring/closed-preview/operations failure-path tests).
+
 ## 1.1.2 — 2026-12-30
 
 ### Security
