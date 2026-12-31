@@ -119,21 +119,17 @@ def _resolve_algorithm(algorithm):
 
 
 class Node:
-    __slots__ = ("cusp", "hl", "hr", "trace", "x", "y")
+    __slots__ = ("cusp", "trace", "x", "y")
 
-    def __init__(self, x, y, cusp=False, trace=None, hr=None, hl=None):
+    def __init__(self, x, y, cusp=False, trace=None):
         self.x = float(x)
         self.y = float(y)
         self.cusp = bool(cusp)
         # list of (x, y) from the previous node to this one (both included), or None
         self.trace = trace
-        # Bezier (QGIS poly-Bezier) handle offsets from the anchor: right handle (towards the
-        # next node) and left handle (towards the previous one). None = retracted (straight).
-        self.hr = tuple(hr) if hr is not None else None
-        self.hl = tuple(hl) if hl is not None else None
 
     def clone(self):
-        return Node(self.x, self.y, cusp=self.cusp, trace=self.trace, hr=self.hr, hl=self.hl)
+        return Node(self.x, self.y, cusp=self.cusp, trace=self.trace)
 
     def xy(self):
         return (self.x, self.y)
@@ -216,9 +212,7 @@ def bezierSegment(P0, P1, P2, P3, a, nodes):
     return cubicBezier(P1, C1, C2, P2, nodes)
 
 
-# ---------------------------------------------------------------------------
 # NURBS evaluation helpers (weights = 1, uniform/clamped knot vectors)
-# ---------------------------------------------------------------------------
 
 def _solve_control_points(matrix, points):
     """Solve A * C = P, falling back on least squares if the matrix is singular."""
@@ -264,10 +258,10 @@ def _phantom(P, first):
     Extra control point before the first (or after the last) node of a run.
 
     Same rule as the original plugin: it is placed 1% of the extent of the
-    nearby nodes away from the end node, opposite to its neighbour.
+    nearby nodes away from the end node, opposite to its neighbour. The window
+    is the first 3 nodes for the start (so that the first segment does not
+    change any more once the third node is clicked), the last 4 for the end.
     """
-    # as in the original plugin: the first 3 nodes for the start (so that the first segment does not
-    # change any more once the third node is clicked), the last 4 for the end
     window = P[:3] if first else P[-4:]
     dom = window[:, 0].max() - window[:, 0].min()
     rng = window[:, 1].max() - window[:, 1].min()
@@ -280,6 +274,12 @@ def _phantom(P, first):
                      a[1] + np.sign(a[1] - b[1]) * rng * pct])
 
 
+def _segment_key(P0, P1, P2, P3, tension, samples, max_spacing):
+    """Hashable cache key of one curve segment."""
+    return (float(P0[0]), float(P0[1]), float(P1[0]), float(P1[1]), float(P2[0]), float(P2[1]),
+            float(P3[0]), float(P3[1]), float(tension), int(samples), float(max_spacing or 0))
+
+
 def _curve_segment(P0, P1, P2, P3, tension, samples, max_spacing):
     """
     One curved segment. With `max_spacing` (> 0), the vertices are regularly spaced along the
@@ -287,8 +287,7 @@ def _curve_segment(P0, P1, P2, P3, tension, samples, max_spacing):
     A segment only depends on its 4 control points: results are cached, so that moving the
     mouse only recomputes the last segments of the drawing.
     """
-    key = (float(P0[0]), float(P0[1]), float(P1[0]), float(P1[1]), float(P2[0]), float(P2[1]),
-           float(P3[0]), float(P3[1]), float(tension), int(samples), float(max_spacing or 0))
+    key = _segment_key(P0, P1, P2, P3, tension, samples, max_spacing)
     return _cached_segment(key).copy()
 
 
@@ -314,8 +313,7 @@ def _cached_segment(key):
 
 def _bezier_segment(P0, P1, P2, P3, tension, samples, max_spacing):
     """Cached Bezier segment (same contract as the Catmull-Rom segment)."""
-    key = (float(P0[0]), float(P0[1]), float(P1[0]), float(P1[1]), float(P2[0]), float(P2[1]),
-           float(P3[0]), float(P3[1]), float(tension), int(samples), float(max_spacing or 0))
+    key = _segment_key(P0, P1, P2, P3, tension, samples, max_spacing)
     return _cached_bezier_segment(key).copy()
 
 
@@ -343,10 +341,8 @@ def _sample_span(eval_points, start_point, end_point, samples, max_spacing):
     return _sample_with_max_spacing(evaluate, samples, max_spacing)
 
 
-# ---------------------------------------------------------------------------
 # Additional curve algorithms: Akima, 3-point arc, Chaikin, TCB, PCHIP,
 # natural cubic, uniform cubic B-spline and clothoid
-# ---------------------------------------------------------------------------
 
 def _hermite_points(P0, P1, D0, D1, count):
     """Cubic Hermite segment P0 -> P1, derivatives D0/D1 with respect to the parameter."""
@@ -379,7 +375,7 @@ def _dist(a, b):
     return float(np.hypot(b[0] - a[0], b[1] - a[1]))
 
 
-# ---- Akima -----------------------------------------------------------------
+# Akima
 
 def _akima_tangents(P, closed=False):
     """Tangent vectors (derivative wrt chord length) of the Akima local spline."""
@@ -457,7 +453,7 @@ def _akima_run(P, samples, max_spacing, closed=False):
             for i in range(pairs)]
 
 
-# ---- Kochanek-Bartels (TCB) -------------------------------------------------
+# Kochanek-Bartels (TCB)
 
 def _tcb_tangents(P, tension, closed=False):
     P = np.asarray(P, dtype=float)
@@ -494,7 +490,20 @@ def _tcb_run(P, tension, samples, max_spacing, closed=False):
             for i in range(pairs)]
 
 
-# ---- Fritsch-Carlson monotone cubic (PCHIP) --------------------------------
+# Fritsch-Carlson monotone cubic (PCHIP)
+
+def _pchip_endpoint(h_near, h_next, d_near, d_next):
+    """Fritsch-Carlson endpoint tangent from the two intervals next to an end."""
+    if h_near <= 1e-12:
+        return 0.0
+    tangent = ((2.0 * h_near + h_next) * d_near - h_near * d_next) / (h_near + h_next) \
+        if h_next > 1e-12 else d_near
+    if d_near == 0.0 or tangent * d_near <= 0.0:
+        return 0.0
+    if d_near * d_next < 0.0 and abs(tangent) > 3.0 * abs(d_near):
+        return 3.0 * d_near
+    return tangent
+
 
 def _pchip_open_tangents(values, h):
     values = np.asarray(values, dtype=float)
@@ -509,24 +518,8 @@ def _pchip_open_tangents(values, h):
     if n == 2:
         m[:] = delta[0]
         return m
-    h0, h1 = h[0], h[1]
-    d0, d1 = delta[0], delta[1]
-    if h0 > 1e-12:
-        m0 = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1) if h1 > 1e-12 else d0
-        if d0 == 0.0 or m0 * d0 <= 0.0:
-            m0 = 0.0
-        elif d0 * d1 < 0.0 and abs(m0) > 3.0 * abs(d0):
-            m0 = 3.0 * d0
-        m[0] = m0
-    hl, hp = h[-1], h[-2]
-    dl, dp = delta[-1], delta[-2]
-    if hl > 1e-12:
-        mn = ((2.0 * hl + hp) * dl - hl * dp) / (hl + hp) if hp > 1e-12 else dl
-        if dl == 0.0 or mn * dl <= 0.0:
-            mn = 0.0
-        elif dl * dp < 0.0 and abs(mn) > 3.0 * abs(dl):
-            mn = 3.0 * dl
-        m[-1] = mn
+    m[0] = _pchip_endpoint(h[0], h[1], delta[0], delta[1])
+    m[-1] = _pchip_endpoint(h[-1], h[-2], delta[-1], delta[-2])
     for i in range(1, n - 1):
         hm, hp_ = h[i - 1], h[i]
         dm, dp_ = delta[i - 1], delta[i]
@@ -598,7 +591,7 @@ def _pchip_run(P, samples, max_spacing, closed=False):
     return segs
 
 
-# ---- Natural cubic spline ---------------------------------------------------
+# Natural cubic spline
 
 def _natural_second_derivatives(P, closed=False):
     P = np.asarray(P, dtype=float)
@@ -653,7 +646,7 @@ def _natural_run(P, samples, max_spacing, closed=False):
             for i in range(pairs)]
 
 
-# ---- Chaikin corner cutting -------------------------------------------------
+# Chaikin corner cutting
 
 def _chaikin_dense(P, closed, iterations=5):
     P = np.asarray(P, dtype=float)
@@ -713,6 +706,22 @@ def _chaikin_closed_evaluator(P, dense=None, params=None):
     return eval_t
 
 
+def _periodic_run(eval_t, n, samples, max_spacing):
+    """Sample n spans [i, i + 1] of a periodic evaluator; the last point snaps to the first."""
+    segs = []
+    for i in range(n):
+        t0, t1 = float(i), float(i + 1)
+        s0, s1 = eval_t(np.array([t0]))[0], eval_t(np.array([t1]))[0]
+
+        def evaluate(count, t0=t0, t1=t1, eval_t=eval_t):
+            count = max(2, int(count))
+            return eval_t(np.linspace(t0, t1, count))
+
+        segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
+    segs[-1][-1] = segs[0][0]
+    return segs
+
+
 def _chaikin_run(P, samples, max_spacing, closed=False):
     P = np.asarray(P, dtype=float)
     n = len(P)
@@ -720,23 +729,7 @@ def _chaikin_run(P, samples, max_spacing, closed=False):
         return []
     dense, params = _chaikin_dense(P, closed, 5)
     if closed:
-        eval_t = _chaikin_closed_evaluator(P, dense, params)
-
-        def boundary(t):
-            return eval_t(np.array([t]))[0]
-
-        segs = []
-        for i in range(n):
-            t0, t1 = float(i), float(i + 1)
-            s0, s1 = boundary(t0), boundary(t1)
-
-            def evaluate(count, t0=t0, t1=t1, eval_t=eval_t):
-                count = max(2, int(count))
-                return eval_t(np.linspace(t0, t1, count))
-
-            segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
-        segs[-1][-1] = segs[0][0]
-        return segs
+        return _periodic_run(_chaikin_closed_evaluator(P, dense, params), n, samples, max_spacing)
 
     def eval_t(ts):
         x = np.interp(ts, params, dense[:, 0])
@@ -758,7 +751,7 @@ def _chaikin_run(P, samples, max_spacing, closed=False):
     return segs
 
 
-# ---- Uniform cubic B-spline (duplicated end control points) -----------------
+# Uniform cubic B-spline (duplicated end control points)
 
 def _bspline_basis(t):
     t = np.asarray(t, dtype=float)
@@ -791,20 +784,7 @@ def _bspline_run(P, samples, max_spacing, closed=False):
     if n < 2:
         return []
     if closed:
-        eval_us = _bspline_closed_eval(P)
-
-        segs = []
-        for i in range(n):
-            u0, u1 = float(i), float(i + 1)
-            s0, s1 = eval_us(np.array([u0]))[0], eval_us(np.array([u1]))[0]
-
-            def evaluate(count, u0=u0, u1=u1, eval_us=eval_us):
-                count = max(2, int(count))
-                return eval_us(np.linspace(u0, u1, count))
-
-            segs.append(_sample_span(evaluate, s0, s1, samples, max_spacing))
-        segs[-1][-1] = segs[0][0]
-        return segs
+        return _periodic_run(_bspline_closed_eval(P), n, samples, max_spacing)
 
     C = np.vstack((P[0], P[0], P, P[-1], P[-1]))
     blocks = len(C) - 3
@@ -836,7 +816,7 @@ def _bspline_run(P, samples, max_spacing, closed=False):
     return segs
 
 
-# ---- 3-point circular arcs (QGIS Digitize with Curve rhythm) -----------------
+# 3-point circular arcs (QGIS Digitize with Curve rhythm)
 
 def _linear_samples(P0, P1, samples, max_spacing):
     P0 = np.asarray(P0, dtype=float)
@@ -915,7 +895,7 @@ def _arc3_run_nodes(points, samples, max_spacing=None):
     return segs
 
 
-# ---- Clothoid (Euler spiral, linear curvature, numerical integration) ------
+# Clothoid (Euler spiral, linear curvature, numerical integration)
 
 _CLOTHOID_U = (np.arange(16) + 0.5) / 16.0
 
@@ -1197,7 +1177,7 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         if algorithm == ALGORITHM_BEZIER:
             return [_bezier_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n],
                                     tension, samples, max_spacing) for i in range(n)]
-        if algorithm not in (ALGORITHM_CATMULL_ROM,):
+        if algorithm != ALGORITHM_CATMULL_ROM:
             return _interpolate_new_algorithm(P, tension, samples, max_spacing, True, algorithm)
         return [_curve_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n], tension, samples, max_spacing)
                 for i in range(n)]
@@ -1210,7 +1190,7 @@ def interpolate_run(points, tension, samples, closed=False, max_spacing=None,
         ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
         return [_bezier_segment(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], tension, samples, max_spacing)
                 for i in range(n - 1)]
-    if algorithm not in (ALGORITHM_CATMULL_ROM,):
+    if algorithm != ALGORITHM_CATMULL_ROM:
         return _interpolate_new_algorithm(P, tension, samples, max_spacing, False, algorithm)
     ext = np.vstack([_phantom(P, True), P, _phantom(P, False)])
     return [_curve_segment(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], tension, samples, max_spacing)
@@ -1223,6 +1203,13 @@ def _is_break(nodes, i):
     if node.cusp or node.trace:
         return True
     return i + 1 < len(nodes) and bool(nodes[i + 1].trace)
+
+
+def _break_indices(nodes):
+    """Indices of the nodes where a closed ring breaks (cusp or trace)."""
+    n = len(nodes)
+    return [i for i in range(n)
+            if nodes[i].cusp or nodes[i].trace or nodes[(i + 1) % n].trace]
 
 
 def _bezier_arc_half(P0, P1, P2, samples):
@@ -1315,8 +1302,7 @@ def segments(nodes, tension, samples, closed=False, max_spacing=None,
         return []
 
     if closed:
-        breaks = [i for i in range(n) if nodes[i].cusp or nodes[i].trace
-                  or (nodes[(i + 1) % n].trace)]
+        breaks = _break_indices(nodes)
         if not breaks:
             if algorithm == ALGORITHM_BEZIER:
                 return _bezier_run_nodes([*list(nodes), nodes[0].clone()], samples, max_spacing)
@@ -1364,93 +1350,10 @@ def join(segs):
 
 
 def closing_segment(nodes, tension, samples, max_spacing=None, algorithm=DEFAULT_ALGORITHM):
-    """
-    Last (closing) segment of segments(nodes, ..., closed=True).
-
-    The segment is computed directly without sampling the other segments when the curve has
-    no break (cusp or trace). With breaks the full closed computation is reused.
-    """
-    algorithm = _resolve_algorithm(algorithm)
-    n = len(nodes)
-    if n < 2:
-        return None
-    breaks = [i for i in range(n) if nodes[i].cusp or nodes[i].trace
-              or nodes[(i + 1) % n].trace]
-    if breaks:
-        segs = segments(nodes, tension, samples, closed=True, max_spacing=max_spacing,
-                        algorithm=algorithm)
-        return segs[-1] if segs else None
-    if n == 2:
-        return np.array([nodes[1].xy(), nodes[0].xy()], dtype=float)
-    P = np.asarray([nd.xy() for nd in nodes], dtype=float)
-    if algorithm == ALGORITHM_CATMULL_ROM:
-        i = n - 1
-        return _curve_segment(P[i - 1], P[i], P[(i + 1) % n], P[(i + 2) % n],
-                              tension, samples, max_spacing)
-    if algorithm == ALGORITHM_BEZIER:
-        if n % 2 == 0:
-            _, closing = _bezier_arc_segments(P[n - 2], P[n - 1], P[0], samples, max_spacing)
-            return closing
-        if max_spacing and max_spacing > 0:
-            return _linear_samples(P[n - 1], P[0], samples, max_spacing)
-        return np.array([P[n - 1], P[0]], dtype=float)
-    if algorithm == ALGORITHM_NURBS:
-        ctrl = np.vstack([P, P[:1]])
-        degree, knots = _qgis_nurbs_setup(ctrl)
-        closing = _nurbs_qgis_segment(ctrl, degree, list(knots),
-                                      float(n - 1) / float(n), 1.0, samples, max_spacing)
-        closing[-1] = ctrl[-1]
-        return closing
-    if algorithm == ALGORITHM_AKIMA:
-        tangents = _akima_tangents(P, closed=True)
-        return _akima_pair(P, tangents, n - 1, 0, samples, max_spacing)
-    if algorithm == ALGORITHM_ARC3:
-        if n % 2 == 0:
-            _, closing = _arc3_two_segments(P[n - 2], P[n - 1], P[0], samples, max_spacing)
-            return closing
-        return _linear_samples(P[n - 1], P[0], samples, max_spacing)
-    if algorithm == ALGORITHM_CHAIKIN:
-        eval_t = _chaikin_closed_evaluator(P)
-        t0, t1 = float(n - 1), float(n)
-        s0, s1 = eval_t(np.array([t0]))[0], eval_t(np.array([t1]))[0]
-
-        def evaluate_ch(count, t0=t0, t1=t1, eval_t=eval_t):
-            count = max(2, int(count))
-            return eval_t(np.linspace(t0, t1, count))
-
-        closing = _sample_span(evaluate_ch, s0, s1, samples, max_spacing)
-        closing[-1] = eval_t(np.array([0.0]))[0]
-        return closing
-    if algorithm == ALGORITHM_TCB:
-        tangents = _tcb_tangents(P, tension, closed=True)
-        return _hermite_pair(P[n - 1], P[0], tangents[n - 1], tangents[0],
-                             samples, max_spacing)
-    if algorithm == ALGORITHM_PCHIP:
-        h, tangents = _pchip_tangent_data(P, closed=True)
-        hi = float(h[n - 1])
-        return _pchip_pair(P[n - 1], P[0], hi * tangents[n - 1], hi * tangents[0],
-                           hi, samples, max_spacing)
-    if algorithm == ALGORITHM_NATURAL:
-        M = _natural_second_derivatives(P, closed=True)
-        return _natural_pair(P[n - 1], P[0], M[n - 1], M[0], samples, max_spacing)
-    if algorithm == ALGORITHM_BSPLINE:
-        eval_us = _bspline_closed_eval(P)
-        u0, u1 = float(n - 1), float(n)
-        s0, s1 = eval_us(np.array([u0]))[0], eval_us(np.array([u1]))[0]
-
-        def evaluate_bs(count, u0=u0, u1=u1, eval_us=eval_us):
-            count = max(2, int(count))
-            return eval_us(np.linspace(u0, u1, count))
-
-        closing = _sample_span(evaluate_bs, s0, s1, samples, max_spacing)
-        closing[-1] = eval_us(np.array([0.0]))[0]
-        return closing
-    if algorithm == ALGORITHM_CLOTHOID:
-        angles = _clothoid_tangent_angles(P, closed=True)
-        return _clothoid_pair(P[n - 1], P[0], angles[n - 1], angles[0],
-                              samples, max_spacing)
-    return None
-
+    """Last (closing) segment of segments(nodes, ..., closed=True), or None."""
+    segs = segments(nodes, tension, samples, closed=True, max_spacing=max_spacing,
+                    algorithm=algorithm)
+    return segs[-1] if segs else None
 
 def preview_parts(nodes, clicked_count, tension, samples, polygon=False, max_spacing=None,
                   algorithm=DEFAULT_ALGORITHM):
