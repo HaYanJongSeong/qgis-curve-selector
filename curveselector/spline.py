@@ -3,7 +3,6 @@
 # Curve engine: Catmull-Rom, cubic Bezier and NURBS (interpolating B-spline).
 #
 # Copyright (C) 2026 Sébastien Poudroux / Kheper 3D (original Catmull-Digitize)
-# Contact: sebastien.poudroux@kheper3d.com
 # Modified for CurveSelector (curve algorithm selection).
 #
 # This program is free software; you can redistribute it and/or modify

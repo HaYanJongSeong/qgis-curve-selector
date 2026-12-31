@@ -3,7 +3,6 @@
 # Plugin entry point: makes the plugin known to QGIS.
 #
 # Copyright (C) 2026 Sébastien Poudroux / Kheper 3D
-# Contact: sebastien.poudroux@kheper3d.com
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by

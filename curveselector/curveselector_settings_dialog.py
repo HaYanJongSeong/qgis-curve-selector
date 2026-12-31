@@ -3,7 +3,6 @@
 # Settings dialog (parameters, shortcuts, about).
 #
 # Copyright (C) 2026 Sébastien Poudroux / Kheper 3D
-# Contact: sebastien.poudroux@kheper3d.com
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -267,32 +266,34 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for widget in kept:
             widget.setParent(box)
         meta = self.pluginMetadata()
-        email = meta.get("email", "sebastien.poudroux@kheper3d.com")
 
         version = self.tr("버전 {0} (version {0})").format(meta.get("version", ""))
         title = QLabel("<b>CurveSelector</b>&nbsp;&nbsp;" + version, box)
         font = title.font()
         font.setPointSizeF(font.pointSizeF() * 1.25)
         title.setFont(font)
-        description = QLabel(self.tr("Catmull-Rom, Bézier, NURBS 곡선으로 곡선과 직선 형상을 그립니다 "
-                                     "(Draw curved and straight shapes with Catmull-Rom, Bézier or NURBS "
-                                     "curves)."), box)
+        description = QLabel(self.tr("11가지 곡선 알고리즘(Catmull-Rom, Bézier, NURBS, Akima, 3점 원호, Chaikin, "
+                                     "TCB, Monotone, Natural cubic, B-spline, Clothoid)으로 곡선과 직선 형상을 "
+                                     "그립니다 (Draw curved and straight shapes with 11 curve algorithms "
+                                     "(Catmull-Rom, Bézier, NURBS, Akima, 3-point arc, Chaikin, TCB, Monotone, "
+                                     "Natural cubic, B-spline, Clothoid))."), box)
         description.setWordWrap(True)
-        author = QLabel("<b>Sébastien Poudroux</b><br>Kheper 3D<br>" +
-                        self.tr("원본 Catmull-Digitize, CurveSelector용 수정 "
-                                "(Original Catmull-Digitize; modified for CurveSelector)"), box)
+        author = QLabel("<b>Seong (HaYanJongSeong)</b> — CurveSelector<br>" +
+                        self.tr("Catmull-Digitize 포크 (Fork of Catmull-Digitize)") + "<br>" +
+                        self.tr("원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D "
+                                "(Original Catmull-Digitize by Sébastien Poudroux / Kheper 3D)"), box)
         self.WebsiteLink.setParent(box)
         self.WebsiteLink.setText('<a href="https://kheper3d.com">kheper3d.com</a>')
         self.WebsiteLink.setOpenExternalLinks(True)
-        mail = QLabel(f'<a href="mailto:{email}">{email}</a>', box)
-        mail.setOpenExternalLinks(True)
-        copyright_label = QLabel("© 2026 Sébastien Poudroux / Kheper 3D<br>" +
-                                 self.tr("CurveSelector 수정 부분; 라이선스: GNU GPL v2 이상 "
-                                         "(CurveSelector modifications; licence: GNU GPL v2 or later)"), box)
+        copyright_label = QLabel(self.tr("© 2026 Seong (HaYanJongSeong) — CurveSelector 수정 부분 / "
+                                         "원본 Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D; "
+                                         "라이선스 GNU GPL v2 이상 (CurveSelector modifications; original "
+                                         "Catmull-Digitize © 2026 Sébastien Poudroux / Kheper 3D; licence "
+                                         "GNU GPL v2 or later)"), box)
+        copyright_label.setWordWrap(True)
         small = copyright_label.font()
-        small.setPointSizeF(small.pointSizeF() * 0.9)
+        small.setPointSizeF(small.pointSizeF() * 0.95)
         copyright_label.setFont(small)
-        copyright_label.setStyleSheet("color: #6b6b6b;")
         self.AuthorLabel.hide()
         self.copyrightLabel = copyright_label
 
@@ -301,12 +302,12 @@ class CurveSelectorSettingsDialog(QtWidgets.QDialog, FORM_CLASS):
         for widget in (title, description):
             texts.addWidget(widget)
         texts.addSpacing(8)
-        for widget in (author, self.WebsiteLink, mail):
+        for widget in (author, self.WebsiteLink):
             texts.addWidget(widget)
         texts.addStretch(1)
         texts.addSpacing(10)
         texts.addWidget(copyright_label)
-        for widget in (title, description, author, self.WebsiteLink, mail, copyright_label):
+        for widget in (title, description, author, self.WebsiteLink, copyright_label):
             widget.setMinimumSize(0, 0)
             widget.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
             widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
