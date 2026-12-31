@@ -131,7 +131,7 @@ def sequence_from_event(event):
     return seq.toString(QKeySequence.SequenceFormat.NativeText)
 
 
-# --- reading / writing the shortcut of one of our actions -------------------------
+# Reading / writing the shortcut of one of our actions
 
 def _settings_key(action):
     return MODIFIER_SETTINGS_KEY.format(action.objectName())

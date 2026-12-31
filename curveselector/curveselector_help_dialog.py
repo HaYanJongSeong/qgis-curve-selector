@@ -167,7 +167,7 @@ class CurveAlgorithmHelpDialog(QDialog):
         buttons.addWidget(self.closeButton)
         layout.addLayout(buttons)
 
-    # ------------------------------------------------------------------ helpers
+    # helpers
     def tr(self, message):
         return QCoreApplication.translate("CurveSelector", message)
 
@@ -214,7 +214,7 @@ class CurveAlgorithmHelpDialog(QDialog):
         layout.addWidget(source_label)
         return block
 
-    # ------------------------------------------------------------------ events
+    # events
     def showEvent(self, event):
         for movie in self.movies:
             if movie.state() == QMovie.MovieState.Paused:

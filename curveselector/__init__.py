@@ -9,16 +9,10 @@
 # the Free Software Foundation; either version 2 of the License, or
 # (at your option) any later version.
 # ---------------------------------------------------------------------------
-"""This script initializes the plugin, making it known to QGIS."""
+"""QGIS plugin entry point."""
 
 
-# noinspection PyPep8Naming
-def classFactory(iface):  # pylint: disable=invalid-name
-    """Load CurveSelector class from file CurveSelector.
-
-    :param iface: A QGIS interface instance.
-    :type iface: QgsInterface
-    """
-    #
+def classFactory(iface):
+    """Return the CurveSelector plugin class for the QGIS interface `iface`."""
     from .curveselector import CurveSelector
     return CurveSelector(iface)
