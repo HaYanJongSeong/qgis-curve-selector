@@ -15,7 +15,7 @@ import os.path
 
 from qgis.PyQt import sip
 from qgis.PyQt.QtCore import Qt, QCoreApplication, QTranslator
-from qgis.PyQt.QtGui import QIcon, QDesktopServices, QCursor
+from qgis.PyQt.QtGui import QIcon, QDesktopServices, QCursor, QColor
 from qgis.PyQt.QtWidgets import QAction, QActionGroup, QComboBox, QLabel, QMenu, QToolButton, QWidgetAction
 from qgis.core import (Qgis, QgsApplication, QgsCoordinateTransform, QgsCsException, QgsFeature, QgsVectorLayerUtils,
                        QgsFeatureRequest, QgsGeometry, QgsLineString, QgsMessageLog, QgsPoint,
@@ -83,6 +83,11 @@ def tr(message):
 def log(*args):
     if DEBUG:
         QgsMessageLog.logMessage(" ".join(str(a) for a in args), PLUGIN_NAME, Qgis.MessageLevel.Info)
+
+
+def logError(message, level=Qgis.MessageLevel.Warning):
+    """Record an unexpected failure in the QGIS log panel even outside debug mode."""
+    QgsMessageLog.logMessage("CurveSelector: {}".format(message), PLUGIN_NAME, level)
 
 
 def is_capture_layer(layer):
@@ -298,8 +303,12 @@ class CurveSelector:
         toolbar = self.iface.digitizeToolBar()
         button = toolbar.findChild(QToolButton, "mDigitizeModeToolButton") if toolbar else None
         if button is None and toolbar is not None:
-            buttons = toolbar.findChildren(QToolButton)
-            button = buttons[12] if len(buttons) > 12 else None
+            for candidate in toolbar.findChildren(QToolButton):
+                action = candidate.defaultAction()
+                names = [candidate.objectName(), action.objectName() if action is not None else ""]
+                if any("digitize" in name.lower() and "mode" in name.lower() for name in names):
+                    button = candidate
+                    break
         if button is not None and button.isChecked():
             button.setChecked(False)
             button.setEnabled(False)
@@ -333,7 +342,7 @@ class CurveSelector:
                 checked.setChecked(False)
 
     def show_help(self):
-        """Open the documentation (local copy in the QGIS language, or online)."""
+        """Open the local documentation copy in the QGIS language."""
         url = doc_url()
         if url is None:
             self.iface.messageBar().pushMessage(tr("CurveSelector"),
@@ -669,13 +678,11 @@ class CurveSelectorTool(QgsMapToolCapture):
     def lineColor(self):
         if self._dialogAlive():
             return self.settingsDialog.LineColorButton.color()
-        from qgis.PyQt.QtGui import QColor
         return QgsSettings().value("curveselector/lineColor", QColor(255, 0, 0, 200))
 
     def fillColor(self):
         if self._dialogAlive():
             return self.settingsDialog.FillColorButton.color()
-        from qgis.PyQt.QtGui import QColor
         return QgsSettings().value("curveselector/fillColor", QColor(255, 0, 0, 30))
 
     def setMethod(self, action):
@@ -711,7 +718,10 @@ class CurveSelectorTool(QgsMapToolCapture):
             self.stopCapturing()
         self.snapIndicator.setMatch(QgsPointLocator.Match())
         if not sip.isdeleted(self.extraSnapLayer):
-            self.snapper.removeExtraSnapLayer(self.extraSnapLayer)
+            try:
+                self.snapper.removeExtraSnapLayer(self.extraSnapLayer)
+            except RuntimeError as exc:
+                logError("deactivate: removeExtraSnapLayer failed: {}".format(exc))
         QgsMapToolCapture.deactivate(self)
 
     def currentLayerChanged(self, layer):
@@ -1193,7 +1203,8 @@ class CurveSelectorTool(QgsMapToolCapture):
                     continue
                 merged = part if merged is None else merged.combine(part)
             return merged
-        except Exception:
+        except Exception as exc:
+            logError("_polygonal failed: {}".format(exc))
             return geometry
 
     def _coerce(self, geometry, layer):
@@ -1386,7 +1397,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                 raw = [xform.transform(point) for point in raw]
             self._topologicalPoints(QgsGeometry.fromMultiPointXY(raw))
         except Exception as exc:
-            log("_nodeTopologicalPoints failed", exc)
+            logError("_nodeTopologicalPoints failed: {}".format(exc))
             return
 
     def _topologicalPoints(self, geometry):
@@ -1403,9 +1414,9 @@ class CurveSelectorTool(QgsMapToolCapture):
                 try:
                     other.addTopologicalPoints(geometry)
                 except Exception as exc:
-                    log("_topologicalPoints: addTopologicalPoints failed", other.id(), exc)
+                    logError("_topologicalPoints: addTopologicalPoints failed on {}: {}".format(other.id(), exc))
         except Exception as exc:
-            log("_topologicalPoints failed", exc)
+            logError("_topologicalPoints failed: {}".format(exc))
 
     def _addRing(self, layer, ring):
         features = self._candidates(layer, ring)
@@ -1488,7 +1499,8 @@ class CurveSelectorTool(QgsMapToolCapture):
                             ids.add(cand.id())
                     endpoint_sets.append(ids)
                 anchor_ids = endpoint_sets[0] & endpoint_sets[1]
-            except Exception:
+            except Exception as exc:
+                logError("_transferReshapedArea: anchor lookup failed: {}".format(exc))
                 anchor_ids = set()
         changed = []
         for fid, old in before.items():
@@ -1556,7 +1568,8 @@ class CurveSelectorTool(QgsMapToolCapture):
             a = QgsGeometry.fromPointXY(QgsPointXY(points[0]))
             b = QgsGeometry.fromPointXY(QgsPointXY(points[-1]))
             return polygon.contains(a) and polygon.contains(b)
-        except Exception:
+        except Exception as exc:
+            logError("_lineEndsInside failed: {}".format(exc))
             return False
 
     def _loopUnion(self, polygon, points):
@@ -1575,7 +1588,8 @@ class CurveSelectorTool(QgsMapToolCapture):
             if merged is None or merged.isEmpty():
                 return None
             return merged
-        except Exception:
+        except Exception as exc:
+            logError("_loopUnion failed: {}".format(exc))
             return None
 
     def _reshape(self, layer, line):
@@ -1631,6 +1645,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                 try:
                     self._transferReshapedArea(layer, before, after, points)
                 except Exception as exc:
+                    logError("_transferReshapedArea failed: {}".format(exc))
                     self._warn(tr("위상 리셰이프 면적 이관에 실패했습니다: {0} (Topological reshape transfer failed: {0})").format(exc))
                 self._nodeTopologicalPoints(layer)
             return True
@@ -1679,7 +1694,7 @@ class CurveSelectorTool(QgsMapToolCapture):
                     try:
                         other.addTopologicalPoints(point)
                     except Exception as exc:
-                        log("_split: addTopologicalPoints failed", other.id(), exc)
+                        logError("_split: addTopologicalPoints failed on {}: {}".format(other.id(), exc))
         if result == Qgis.GeometryOperationResult.Success:
             layer.endEditCommand()
             return True

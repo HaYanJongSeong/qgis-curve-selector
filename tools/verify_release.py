@@ -1,5 +1,8 @@
 """Verify a downloaded CurveSelector ZIP against release/<version>.json."""
-import hashlib, json, sys, zipfile
+import hashlib
+import json
+import sys
+import zipfile
 from pathlib import Path
 
 def main():
@@ -12,7 +15,7 @@ def main():
     if len(raw) != rec["asset"]["bytes"] or hashlib.sha256(raw).hexdigest() != rec["asset"]["sha256"]:
         print("ASSET MISMATCH", archive); ok = False
     z = zipfile.ZipFile(archive)
-    if sorted(z.namelist()) != [e["path"] for e in rec["entries"]]:
+    if sorted(z.namelist()) != sorted(e["path"] for e in rec["entries"]):
         print("ENTRY LIST MISMATCH"); ok = False
     for e in rec["entries"]:
         b = z.read(e["path"])
